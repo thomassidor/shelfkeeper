@@ -68,6 +68,7 @@ function userFailure(e: unknown): never {
     bad_role: 'Ukendt rolle',
     password_too_short: `Adgangskoden skal være mindst ${min} tegn`,
     setup_expired: 'Koden er udløbet',
+    busy: 'For mange logins på én gang. Prøv igen om et øjeblik.',
   };
   if (status && code && danish[code]) {
     throw new ApiFailure(status, status === 409 ? 'conflict' : status === 404 ? 'not_found' : code, danish[code]);
@@ -135,7 +136,8 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
   app.post('/api/auth/login', async (req, reply) => {
     tooMany(req);
     const body = parse(LoginBody, req.body);
-    const user = await users.signInWithPassword(body.email, body.password);
+    // password checks take turns (keeperkit's cap), by the caller's address; too many at once: 503 busy
+    const user = await users.signInWithPassword(body.email, body.password, { key: ipOf(req) }).catch(userFailure);
     if (!user) {
       limiter.fail(ipOf(req));
       throw new ApiFailure(401, 'wrong_credentials', 'Forkert e-mail eller adgangskode');
