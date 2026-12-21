@@ -1,7 +1,7 @@
 // Batches in the store: one row per product with the same date. Every change is written to
 // audit_log with the user who made it.
 import { randomUUID } from 'node:crypto';
-import { and, eq, like, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import {
   compareByExpiry,
   ItemCreate,
@@ -13,15 +13,30 @@ import {
   type Item,
   type ItemQuery,
   type Overview,
+  type ReadResult,
   type Settings,
 } from '@shelfkeeper/shared';
 import type { z } from 'zod';
 import type { Db } from './db/index.ts';
-import { auditLog, items } from './db/schema.ts';
+import { auditLog, items, photos } from './db/schema.ts';
 import { notFound } from './errors.ts';
+import { rememberProduct } from './products.ts';
 
 type Row = typeof items.$inferSelect;
-const toItem = (row: Row): Item => ({ ...row });
+
+/** The rows with their photos (front before date, newest first). */
+function withPhotos(db: Db, rows: Row[]): Item[] {
+  const ids = rows.map((r) => r.id);
+  const byItem = new Map<string, Item['photos']>();
+  if (ids.length) {
+    for (const p of db.select().from(photos).where(inArray(photos.item_id, ids)).orderBy(desc(photos.created_at)).all()) {
+      const list = byItem.get(p.item_id) ?? [];
+      list.push({ id: p.id, kind: p.kind });
+      byItem.set(p.item_id, list);
+    }
+  }
+  return rows.map((r) => ({ ...r, photos: (byItem.get(r.id) ?? []).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'front' ? -1 : 1)) }));
+}
 
 export function audit(db: Db, userId: number | null, action: string, itemId: string | null, detail?: unknown): void {
   db.insert(auditLog)
@@ -37,19 +52,13 @@ export function listItems(db: Db, query: z.infer<typeof ItemQuery>): Item[] {
     const pattern = `%${query.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     where.push(or(like(items.name, pattern), like(items.brand, pattern), eq(items.barcode, query.q))!);
   }
-  return db
-    .select()
-    .from(items)
-    .where(and(...where))
-    .all()
-    .map(toItem)
-    .sort(compareByExpiry);
+  return withPhotos(db, db.select().from(items).where(and(...where)).all()).sort(compareByExpiry);
 }
 
 export function getItem(db: Db, id: string): Item {
   const row = db.select().from(items).where(eq(items.id, id)).get();
   if (!row) throw notFound();
-  return toItem(row);
+  return withPhotos(db, [row])[0]!;
 }
 
 export function createItem(db: Db, userId: number, input: z.output<typeof ItemCreate>, settings: Settings): Item {
@@ -92,6 +101,8 @@ export function updateItem(db: Db, userId: number, id: string, patch: z.output<t
   if (patch.needs_review === false) next.review_reason = null;
   if (patch.status) next.closed_at = patch.status === 'active' ? null : new Date().toISOString();
   db.update(items).set(next).where(eq(items.id, id)).run();
+  const after = getItem(db, id);
+  if (after.barcode && !after.needs_review) rememberProduct(db, after);
   const changed = Object.fromEntries(Object.keys(patch).map((k) => [k, (patch as Record<string, unknown>)[k]]));
   audit(db, userId, 'item.update', id, changed);
   return getItem(db, id);
@@ -136,4 +147,39 @@ export function buildOverview(list: Item[], today: string, settings: Settings): 
     today,
     sections: SECTION_ORDER.map((key) => ({ key, title: SECTION_TITLES[key], items: groups.get(key)!.sort(compareByExpiry) })),
   };
+}
+
+/** A batch made from photos: saved at once as "reading", filled in when the reading is done. */
+export function createCaptureItem(db: Db, userId: number, location: Item['location'], photoIds: { id: string; path: string; kind: 'front' | 'date' }[], like?: Item | null): Item {
+  const id = randomUUID();
+  db.transaction((tx) => {
+    tx.insert(items)
+      .values({
+        id,
+        name: like?.name ?? 'Ny vare',
+        brand: like?.brand ?? null,
+        category: like?.category ?? 'andet',
+        unit_size: like?.unit_size ?? null,
+        barcode: like?.barcode ?? null,
+        location: like?.location ?? location,
+        date_type: like?.date_type ?? 'best_before',
+        capture_status: 'reading',
+        created_by: userId,
+      })
+      .run();
+    for (const p of photoIds) tx.insert(photos).values({ id: p.id, item_id: id, kind: p.kind, path: p.path }).run();
+  });
+  audit(db, userId, 'item.capture', id, { photos: photoIds.length, like: like?.id ?? null });
+  return getItem(db, id);
+}
+
+/** Saves what was read. The batch is kept even when it needs a person to check it. */
+export function applyRead(db: Db, id: string, read: ReadResult, failed = false): Item {
+  db.update(items)
+    .set({ ...read, capture_status: failed ? 'failed' : null, updated_at: new Date().toISOString() })
+    .where(eq(items.id, id))
+    .run();
+  const item = getItem(db, id);
+  if (item.barcode && !item.needs_review) rememberProduct(db, item);
+  return item;
 }

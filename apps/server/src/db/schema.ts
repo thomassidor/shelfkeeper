@@ -30,6 +30,8 @@ export const items = sqliteTable(
     needs_review: integer('needs_review', { mode: 'boolean' }).notNull().default(false),
     review_reason: text('review_reason'),
     ai_confidence: real('ai_confidence'),
+    /** reading: photos are being read; failed: reading gave up (needs_review is set); null: done or by hand. */
+    capture_status: text('capture_status', { enum: ['reading', 'failed'] }),
     created_by: integer('created_by'),
     created_at: text('created_at').notNull().default(now),
     updated_at: text('updated_at').notNull().default(now),

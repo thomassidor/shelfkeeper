@@ -16,8 +16,10 @@ const SHORT: Record<Item['category'], string> = {
   andet: 'An',
 };
 
-/** The thumbnail: the photo once there is one (M2), until then the category's letters. */
+/** The thumbnail: the first photo, or the category's letters for a batch entered by hand. */
 export function Thumb({ item }: { item: Item }) {
+  const photo = item.photos[0];
+  if (photo) return <img className="thumb" src={`/photos/${photo.id}?size=thumb`} alt="" loading="lazy" />;
   return (
     <div className={`thumb cat-${item.category}`} aria-hidden="true">
       {SHORT[item.category]}
@@ -43,6 +45,19 @@ interface CardProps {
 export function ItemCard({ item, today, settings, onChange }: CardProps) {
   const toast = useToast();
   const { text, tone } = dateLine(item, today, settings);
+  if (item.capture_status === 'reading') {
+    return (
+      <article className="card reading" aria-busy="true">
+        <div className="card-main">
+          <Thumb item={item} />
+          <div className="card-text">
+            <h3>Aflæser …</h3>
+            <p className="meta">Produkt og dato bliver læst af billedet</p>
+          </div>
+        </div>
+      </article>
+    );
+  }
   const expired = settings && expiryState(item, today, settings) === 'expired';
 
   async function consume() {

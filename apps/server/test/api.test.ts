@@ -19,7 +19,7 @@ beforeEach(async () => {
   db = openDb(':memory:');
   users = openUsers(db, { secret: 'test-secret-'.repeat(4), trustProxy: false });
   await users.add({ name: 'Anna', login: 'Anna@Example.com', password: 'hemmelig-kode', role: 'admin' });
-  app = await buildApp({ db, users, config: { webDir: '', trustProxy: false, timeZone: 'UTC' }, today: () => today });
+  app = await buildApp({ db, users, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir: '' }, today: () => today });
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
   cookie = String(login.headers['set-cookie']).split(';')[0]!;
 });
@@ -54,7 +54,7 @@ describe('sign-in', () => {
     const freshUsers = openUsers(fresh, { secret: 'another-secret-'.repeat(3), trustProxy: false });
     const first = await freshUsers.ensureAdmin({ login: 'bo@example.com', name: 'Admin' });
     expect(first?.setupCode).toBeTruthy();
-    const fapp = await buildApp({ db: fresh, users: freshUsers, config: { webDir: '', trustProxy: false, timeZone: 'UTC' } });
+    const fapp = await buildApp({ db: fresh, users: freshUsers, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir: '' } });
 
     const ok = await fapp.inject({ method: 'POST', url: '/api/auth/setup', payload: { code: first!.setupCode.toUpperCase() } });
     expect(ok.statusCode).toBe(200);
@@ -181,7 +181,7 @@ describe('requests from elsewhere and the web app', () => {
     mkdirSync(join(dir, 'assets'));
     writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Shelfkeeper</title>');
     writeFileSync(join(dir, 'assets', 'a.js'), 'console.log(1)');
-    const web = await buildApp({ db, users, config: { webDir: dir, trustProxy: false, timeZone: 'UTC' } });
+    const web = await buildApp({ db, users, config: { webDir: dir, trustProxy: false, timeZone: 'UTC', dataDir: '' } });
     expect((await web.inject('/')).body).toContain('Shelfkeeper');
     expect((await web.inject('/lager')).body).toContain('Shelfkeeper');
     const js = await web.inject('/assets/a.js');

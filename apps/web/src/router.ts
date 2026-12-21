@@ -1,5 +1,5 @@
 // Hash routes, so any path works offline and from the home screen: #/, #/lager, #/ny, #/vare/<id>,
-// #/indstillinger.
+// #/indstillinger, #/tjek.
 import { useEffect, useState } from 'react';
 
 export type Route =
@@ -7,7 +7,8 @@ export type Route =
   | { name: 'inventory' }
   | { name: 'new' }
   | { name: 'item'; id: string }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'review' };
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
@@ -16,6 +17,7 @@ export function parseRoute(hash: string): Route {
   if (path === '/lager') return { name: 'inventory' };
   if (path === '/ny') return { name: 'new' };
   if (path === '/indstillinger') return { name: 'settings' };
+  if (path === '/tjek') return { name: 'review' };
   return { name: 'overview' };
 }
 
@@ -25,6 +27,7 @@ export const href = {
   new: '#/ny',
   item: (id: string) => `#/vare/${encodeURIComponent(id)}`,
   settings: '#/indstillinger',
+  review: '#/tjek',
 };
 
 export const go = (to: string) => {

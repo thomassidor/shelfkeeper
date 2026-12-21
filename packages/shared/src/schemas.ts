@@ -131,6 +131,9 @@ export const Item = z.object({
   needs_review: z.boolean(),
   review_reason: z.string().nullable(),
   ai_confidence: z.number().nullable(),
+  capture_status: z.enum(['reading', 'failed']).nullable(),
+  /** Photos of the batch, newest first (front, then date). */
+  photos: z.array(z.object({ id: z.string(), kind: z.enum(['front', 'date']) })),
   created_by: z.number().int().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -165,13 +168,14 @@ export const CaptureExtraction = z.object({
   brand: z.string().nullable(),
   category: Category,
   unit_size: z.string().nullable(),
-  quantity_visible: z.number().int().min(1),
+  quantity_visible: z.number().int(),
   barcode: z.string().nullable(),
   date_type: DateType,
   date_raw: z.string().nullable(),
   expiry_date: z.string().nullable(),
   date_precision: DatePrecision.nullable(),
-  confidence: z.object({ product: z.number().min(0).max(1), date: z.number().min(0).max(1) }),
+  // Out-of-range numbers are clamped by interpretExtraction rather than failing the whole read.
+  confidence: z.object({ product: z.number(), date: z.number() }),
   notes: z.string().nullable(),
 });
 export type CaptureExtraction = z.infer<typeof CaptureExtraction>;
