@@ -1,6 +1,7 @@
 // How well photos are read: runs every case in a fixtures folder through the same reading as the
 // server (shrink, prompt, Claude, interpretExtraction) and prints the hit rate for dates and products.
 //   ANTHROPIC_API_KEY=… npm run eval:extraction [-- <folder>]       (default fixtures/captures)
+//   SHELFKEEPER_READ_WITH=claude-code npm run eval:extraction       (on the claude CLI's own login)
 // The folder holds the photos and expected.json:
 //   [{ "files": ["tomater.jpg"] | ["front.jpg", "date.jpg"], "expiry_date": "2028-03-12" | null,
 //      "name": "tomat" (a word the name must contain, optional), "category": "konserves" (optional) }]
@@ -24,7 +25,7 @@ const dir = resolve(process.argv[2] || 'fixtures/captures');
 const cases = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Case[];
 const llm = createReaderLlm();
 if (!llm) {
-  console.error('Set ANTHROPIC_API_KEY (and ANTHROPIC_MODEL to try another model).');
+  console.error('Set ANTHROPIC_API_KEY, or SHELFKEEPER_READ_WITH=claude-code (and SHELFKEEPER_MODEL to try another model).');
   process.exit(2);
 }
 if (!cases.length) {

@@ -86,9 +86,11 @@ for review, and how many were wrong without a flag (the one number that must be 
 | Variable | Default | What |
 | --- | --- | --- |
 | `SHELFKEEPER_ADMIN` | `admin` | the admin's login (an email); a setup code is logged until it has a password |
-| `ANTHROPIC_API_KEY` | | reads the photos; without it every photo waits for a person |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | the model that reads them |
-| `OFF_ENABLED` | `false` | look new barcodes up in Open Food Facts |
+| `SHELFKEEPER_READ_WITH` | `api` | how photos are read: `api` (an API key) or `claude-code` (the Claude Code CLI on a Claude plan, in the image) |
+| `ANTHROPIC_API_KEY` | | for `api`; without it every photo waits for a person |
+| `CLAUDE_CODE_OAUTH_TOKEN` | | for `claude-code`: a token made with `claude setup-token` |
+| `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them |
+| `SHELFKEEPER_OPEN_FOOD_FACTS` | `false` | ask Open Food Facts for the name and brand of a barcode not saved before |
 | `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the session cookies |
 | `TZ` | the system's | the household's time zone: what "today" is |
 | `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |

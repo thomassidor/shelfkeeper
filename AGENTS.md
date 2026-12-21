@@ -23,7 +23,7 @@ npm run check          # type-check and all tests: what CI runs
 npm run build          # the web app into apps/web/dist
 npm run db:generate -- --name <what>   # after changing apps/server/src/db/schema.ts
 npm run user:setup-code -- <login>     # a new one-time code for a local user (forgot the password)
-npm run eval:extraction [-- <folder>]  # how well photos are read (needs ANTHROPIC_API_KEY; fixtures/captures/)
+npm run eval:extraction [-- <folder>]  # how well photos are read (needs ANTHROPIC_API_KEY or SHELFKEEPER_READ_WITH=claude-code; fixtures/captures/)
 ```
 
 TypeScript runs from source with Node's type stripping (Node 22.18+), in Docker too: use only
