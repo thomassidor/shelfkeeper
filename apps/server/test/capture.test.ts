@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { openUsers } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
-import { CaptureReader } from '../src/reader.ts';
+import { CaptureReader, createReaderLlm } from '../src/reader.ts';
 
 const today = '2026-12-21';
 let db: Db;
@@ -140,7 +140,7 @@ describe('when reading goes wrong', () => {
     await reader.whenIdle();
     const item = (await app.inject({ url: `/api/items/${itemId}`, headers: { cookie } })).json().item;
     expect(item).toMatchObject({ needs_review: true, capture_status: 'failed' });
-    expect(item.review_reason).toContain('ingen API-nøgle');
+    expect(item.review_reason).toBe('Aflæsning er ikke sat op');
   });
 
   it('an unsure date goes to the review queue; approving it remembers the product', async () => {
@@ -189,5 +189,21 @@ describe('known products', () => {
     await again.whenIdle();
     // Read again; its barcode is known by now, so the product comes from memory, not from 'Igen'.
     expect((await app.inject({ url: `/api/items/${r.json().itemId}`, headers: { cookie } })).json().item).toMatchObject({ name: 'Hakkede tomater', capture_status: null });
+  });
+});
+
+describe('how photos are read (SHELFKEEPER_READ_WITH)', () => {
+  it('the API needs a key; without one reading is off', () => {
+    expect(createReaderLlm({})).toBeNull();
+    expect(createReaderLlm({ ANTHROPIC_API_KEY: 'sk-test' })?.backend).toBe('api');
+  });
+
+  it('claude-code uses the CLI on its own login, with the model given', () => {
+    const llm = createReaderLlm({ SHELFKEEPER_READ_WITH: 'claude-code', SHELFKEEPER_MODEL: 'claude-haiku-5-5' });
+    expect(llm).toMatchObject({ backend: 'claude-code', model: 'claude-haiku-5-5' });
+  });
+
+  it('an unknown value stops the start rather than quietly not reading', () => {
+    expect(() => createReaderLlm({ SHELFKEEPER_READ_WITH: 'claude' })).toThrow(/api.*claude-code/);
   });
 });

@@ -13,7 +13,15 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-slim
+# The Claude Code CLI, for SHELFKEEPER_READ_WITH=claude-code (photos read on a Claude plan). Pinned,
+# and it never updates itself: a new version comes with a new image.
+ARG CLAUDE_CODE_VERSION=2.1.353
+RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force && claude --version
 ENV NODE_ENV=production \
+    HOME=/tmp \
+    CLAUDE_CONFIG_DIR=/data/claude \
+    DISABLE_AUTOUPDATER=1 \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     SHELFKEEPER_DATA=/data \
     SHELFKEEPER_HOST=0.0.0.0 \
     SHELFKEEPER_PORT=4323 \

@@ -16,7 +16,7 @@ import { knownProduct, openFoodFacts } from './products.ts';
 export interface ReaderOptions {
   db: Db;
   dataDir: string;
-  /** null when no API key is set: every capture is saved for a person to fill in. */
+  /** null when reading isn't set up: every capture is saved for a person to fill in. */
   llm: Llm | null;
   today: () => string;
   openFoodFacts: boolean;
@@ -24,9 +24,28 @@ export interface ReaderOptions {
   fetcher?: typeof fetch;
 }
 
+export type ReadWith = 'api' | 'claude-code';
+
+/** SHELFKEEPER_READ_WITH: 'api' (an Anthropic API key) or 'claude-code' (the Claude Code CLI on a Claude plan). */
+export function readWith(env: NodeJS.ProcessEnv = process.env): ReadWith {
+  const v = (env.SHELFKEEPER_READ_WITH || 'api').trim();
+  if (v !== 'api' && v !== 'claude-code') throw new Error(`SHELFKEEPER_READ_WITH must be "api" or "claude-code", not "${v}".`);
+  return v;
+}
+
+/**
+ * The model that reads the photos, or null when reading isn't set up (no API key for 'api').
+ * Claude Code runs on its own login: CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) on a server,
+ * or whoever is signed in to `claude` on a developer's machine. The image keeps its files in
+ * /data/claude (CLAUDE_CONFIG_DIR), as the container can only write /data and /tmp.
+ */
 export function createReaderLlm(env: NodeJS.ProcessEnv = process.env): Llm | null {
+  const model = env.SHELFKEEPER_MODEL || 'claude-sonnet-5-5';
+  if (readWith(env) === 'claude-code') {
+    return createLlm({ backend: 'claude-code', model, command: env.SHELFKEEPER_CLAUDE_COMMAND || 'claude', timeoutSeconds: 180, name: 'shelfkeeper' });
+  }
   if (!env.ANTHROPIC_API_KEY) return null;
-  return createLlm({ backend: 'api', model: env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', client: new Anthropic({ maxRetries: 3 }), maxTokens: 4000 });
+  return createLlm({ backend: 'api', model, client: new Anthropic({ maxRetries: 3 }), maxTokens: 4000 });
 }
 
 export class CaptureReader {
@@ -80,7 +99,7 @@ export class CaptureReader {
     let known: KnownProduct | null = knownProduct(db, before.barcode);
 
     if (!llm) {
-      applyRead(db, itemId, failedRead('Aflæsning er ikke sat op (ingen API-nøgle)', known), true);
+      applyRead(db, itemId, failedRead('Aflæsning er ikke sat op', known), true);
       return;
     }
     const rows = db.select().from(photos).where(eq(photos.item_id, itemId)).all();
@@ -101,7 +120,7 @@ export class CaptureReader {
     } catch (e) {
       const err = e as LlmError;
       audit(db, null, 'capture.failed', itemId, { code: err.code ?? 'error', message: String(err.message).slice(0, 300), usage: err.usage ?? null, costUsd: err.costUsd ?? 0 });
-      read = failedRead('Aflæsning fejlede', known);
+      read = failedRead(err.code === 'not_signed_in' ? 'Aflæsning fejlede: Claude er ikke logget ind' : 'Aflæsning fejlede', known);
       failed = true;
     }
     // A batch made from another one keeps that one's place.

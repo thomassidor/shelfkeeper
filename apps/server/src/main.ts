@@ -10,9 +10,19 @@ const config = loadConfig();
 const db = openDb(join(config.dataDir, 'shelfkeeper.db'));
 const users = openUsers(db, { secret: loadSecret(config.secret, join(config.dataDir, 'session.secret')), trustProxy: config.trustProxy });
 const llm = createReaderLlm();
-const reader = new CaptureReader({ db, dataDir: config.dataDir, llm, today: () => todayIn(config.timeZone), openFoodFacts: process.env.OFF_ENABLED === 'true' });
+const openFoodFacts = process.env.SHELFKEEPER_OPEN_FOOD_FACTS === 'true';
+const reader = new CaptureReader({ db, dataDir: config.dataDir, llm, today: () => todayIn(config.timeZone), openFoodFacts });
 const app = await buildApp({ db, users, reader, config, logger: true });
 if (!llm) app.log.warn('ANTHROPIC_API_KEY is not set: photos are saved, but not read (each batch waits for a person).');
+else if (llm.backend === 'claude-code') {
+  // Said once at start, so a missing sign-in shows in the log before the first photo.
+  llm.status().then(
+    (s) => s?.loggedIn
+      ? app.log.info(`Photos are read with Claude Code${s.who ? ` as ${s.who}` : ''}`)
+      : app.log.warn('Claude Code is not signed in: set CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`).'),
+    () => app.log.warn('Could not ask Claude Code whether it is signed in.'),
+  );
+}
 const resumed = reader.resume();
 if (resumed) app.log.info(`Reading ${resumed} capture(s) left from before the restart`);
 
