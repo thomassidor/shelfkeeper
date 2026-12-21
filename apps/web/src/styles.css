@@ -59,7 +59,7 @@ button, .button {
   font: inherit; font-size: 15px; font-weight: 600;
   min-height: 44px; padding: 0 16px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 button:disabled { opacity: 0.6; }
 .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
@@ -145,3 +145,13 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
   .toast { animation: rise 0.18s ease-out; }
   @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 }
+
+.link { background: transparent; border: 0; color: var(--accent); font-weight: 600; }
+.household { margin-top: 28px; display: grid; gap: 10px; }
+.household h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 4px; }
+.person { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.person p { font-size: 14px; color: var(--muted); }
+.person strong { display: block; font-size: 16px; color: var(--ink); }
+.code-box { padding: 14px; border-radius: var(--radius); background: var(--warn-bg); color: var(--ink); display: grid; gap: 6px; }
+.code-box code { font: 700 24px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; user-select: all; }
+.add-person { display: grid; gap: 10px; }

@@ -9,7 +9,7 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 - **Danish UI**, Danish and Nordic date formats ("Bedst før", "Mindst holdbar til", "Sidste
   anvendelsesdato", "Bäst före", dot-matrix prints).
 
-Status: milestone 1 of 4. Sign-in, adding batches by hand, the overview and the inventory work.
+Status: milestone 1 of 4. Sign-in (with a one-time code to choose a password the first time), adding batches by hand, the overview and the inventory work.
 Reading photos with Claude (M2), offline use and push notifications (M3), and backups, CSV export
 and a print page (M4) come next.
 
@@ -25,7 +25,7 @@ and a print page (M4) come next.
 ## Stack
 
 TypeScript throughout. React and Vite; Node 22 and Fastify; SQLite (better-sqlite3) with Drizzle
-migrations; zod schemas shared by the API and the web app. Sign-in comes from
+migrations; zod schemas shared by the API and the web app. Users, sign-in and setup codes come from
 [keeperkit](https://github.com/thomassidor/keeperkit). Later milestones add the Anthropic SDK,
 `sharp`, `web-push`, `node-cron` and `vite-plugin-pwa`.
 
@@ -33,14 +33,16 @@ migrations; zod schemas shared by the API and the web app. Sign-in comes from
 
 ```sh
 docker run -d --name shelfkeeper -p 127.0.0.1:4323:4323 -v shelfkeeper-data:/data \
-  -e TZ=Europe/Oslo -e SHELFKEEPER_TRUST_PROXY=1 \
-  -e SHELFKEEPER_USERS='you@example.com:<hash>' \
+  -e TZ=Europe/Oslo -e SHELFKEEPER_TRUST_PROXY=1 -e SHELFKEEPER_ADMIN=you@example.com \
   ghcr.io/thomassidor/shelfkeeper:latest
+docker logs shelfkeeper    # "First sign-in for you@example.com: setup code xxxx-xxxx-xxxx"
 ```
 
-Make the hash with `npm run user:hash` in a checkout (it asks for the password), or use
-[compose.example.yaml](compose.example.yaml) and [.env.example](.env.example). Users in
-`SHELFKEEPER_USERS` are created, or get the new password, at start; there is no sign-up page.
+There's no sign-up page and no password to put in a config file. Until the admin has a password,
+every start logs a one-time setup code (valid 24 hours). Open the app, tap **Jeg har en
+engangskode**, enter it and choose the password. In **Indstillinger → Husstand** the admin adds
+everyone else, and each new person gets a code of their own to hand over. See also
+[compose.example.yaml](compose.example.yaml) and [.env.example](.env.example).
 
 Put it behind HTTPS. The iPhone's camera, service worker and push only work over HTTPS.
 
@@ -49,8 +51,7 @@ Put it behind HTTPS. The iPhone's camera, service worker and push only work over
 ```sh
 npm install
 cp .env.example .env
-npm run user:create -- you@example.com "Your name"
-npm run dev                # http://127.0.0.1:5173
+npm run dev                # http://127.0.0.1:5173; the setup code is in the server's output
 npm run check              # types and tests
 ```
 
@@ -71,7 +72,8 @@ The phone needs HTTPS. Two ways:
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SHELFKEEPER_USERS` | | `email:hash,…`, created or updated at start |
+| `SHELFKEEPER_ADMIN` | `admin` | the admin's login (an email); a setup code is logged until it has a password |
+| `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the session cookies |
 | `TZ` | the system's | the household's time zone: what "today" is |
 | `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |
 | `SHELFKEEPER_DATA` | `data` (`/data` in Docker) | database and photos |

@@ -1,14 +1,23 @@
 import { join } from 'node:path';
 import { buildApp } from './app.ts';
-import { seedUsers } from './auth.ts';
+import { loadSecret, openUsers } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db/index.ts';
 
 const config = loadConfig();
 const db = openDb(join(config.dataDir, 'shelfkeeper.db'));
-const seeded = seedUsers(db, config.seedUsers);
-const app = await buildApp({ db, config, logger: true });
-if (seeded) app.log.info(`${seeded} user(s) from SHELFKEEPER_USERS created or updated`);
+const users = openUsers(db, { secret: loadSecret(config.secret, join(config.dataDir, 'session.secret')), trustProxy: config.trustProxy });
+const app = await buildApp({ db, users, config, logger: true });
+
+// Until the admin has chosen a password, every start makes a fresh one-time code (the last one
+// logged is the one that works).
+const setup = await users.ensureAdmin({ login: config.adminLogin, name: 'Admin' });
+if (setup) {
+  app.log.warn(
+    `First sign-in for ${config.adminLogin}: setup code ${setup.setupCode} (valid until ${setup.expiresAt}). ` +
+      'Use it on the sign-in page ("Jeg har en engangskode") to choose the password.',
+  );
+}
 
 const shutdown = async () => {
   await app.close();

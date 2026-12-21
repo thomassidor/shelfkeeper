@@ -23,7 +23,7 @@ import { notFound } from './errors.ts';
 type Row = typeof items.$inferSelect;
 const toItem = (row: Row): Item => ({ ...row });
 
-export function audit(db: Db, userId: string | null, action: string, itemId: string | null, detail?: unknown): void {
+export function audit(db: Db, userId: number | null, action: string, itemId: string | null, detail?: unknown): void {
   db.insert(auditLog)
     .values({ user_id: userId, action, item_id: itemId, detail: detail === undefined ? null : JSON.stringify(detail) })
     .run();
@@ -52,7 +52,7 @@ export function getItem(db: Db, id: string): Item {
   return toItem(row);
 }
 
-export function createItem(db: Db, userId: string, input: z.output<typeof ItemCreate>, settings: Settings): Item {
+export function createItem(db: Db, userId: number, input: z.output<typeof ItemCreate>, settings: Settings): Item {
   const id = randomUUID();
   const expiry = input.date_type === 'none' || !input.expiry_date ? null : normalizeExpiry(input.expiry_date, input.date_precision);
   db.insert(items)
@@ -76,7 +76,7 @@ export function createItem(db: Db, userId: string, input: z.output<typeof ItemCr
   return getItem(db, id);
 }
 
-export function updateItem(db: Db, userId: string, id: string, patch: z.output<typeof ItemPatch>): Item {
+export function updateItem(db: Db, userId: number, id: string, patch: z.output<typeof ItemPatch>): Item {
   const before = getItem(db, id);
   const next: Partial<Row> = { ...patch, updated_at: new Date().toISOString() };
   const dateType = patch.date_type ?? before.date_type;
@@ -98,7 +98,7 @@ export function updateItem(db: Db, userId: string, id: string, patch: z.output<t
 }
 
 /** Uses `count` units; at none left the batch is consumed. */
-export function consumeItem(db: Db, userId: string, id: string, count: number): Item {
+export function consumeItem(db: Db, userId: number, id: string, count: number): Item {
   const item = getItem(db, id);
   const quantity = Math.max(0, item.quantity - count);
   const now = new Date().toISOString();
@@ -110,7 +110,7 @@ export function consumeItem(db: Db, userId: string, id: string, count: number): 
   return getItem(db, id);
 }
 
-export function discardItem(db: Db, userId: string, id: string): Item {
+export function discardItem(db: Db, userId: number, id: string): Item {
   const item = getItem(db, id);
   const now = new Date().toISOString();
   db.update(items).set({ status: 'discarded', closed_at: now, updated_at: now }).where(eq(items.id, id)).run();
@@ -119,7 +119,7 @@ export function discardItem(db: Db, userId: string, id: string): Item {
 }
 
 /** A new batch with the same product and date ("Kopiér parti"). */
-export function duplicateItem(db: Db, userId: string, id: string): Item {
+export function duplicateItem(db: Db, userId: number, id: string): Item {
   const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, ...rest } = getItem(db, id);
   const newId = randomUUID();
   db.insert(items)
