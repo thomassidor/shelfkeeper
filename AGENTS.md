@@ -1,0 +1,45 @@
+# AGENTS.md: working on Shelfkeeper
+
+Instructions for AI coding agents (Claude Code reads them through `CLAUDE.md`).
+
+Shelfkeeper is a PWA for the iPhone: a household photographs food in the pantry, and the app reads
+the product and the best-before or use-by date and shows what to use soon. One Node process (Fastify
+and SQLite) serves the API and the built React app; it runs in Docker behind HTTPS.
+
+## Where things are
+
+| Folder | What |
+| --- | --- |
+| `packages/shared/` | Zod schemas, date logic (`dates.ts`), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
+| `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`), CLI scripts. |
+| `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`. |
+
+## Commands
+
+```sh
+npm install
+npm run dev            # server on :4323 (watch) + Vite on :5173, which proxies /api
+npm run check          # type-check and all tests: what CI runs
+npm run build          # the web app into apps/web/dist
+npm run db:generate -- --name <what>   # after changing apps/server/src/db/schema.ts
+npm run user:create -- <email> [name]  # a user in the local database (password on stdin)
+npm run user:hash      # a password hash for SHELFKEEPER_USERS
+```
+
+TypeScript runs from source with Node's type stripping (Node 22.18+), in Docker too: use only
+erasable syntax (no enums, no parameter properties) and import with `.ts` extensions. `tsc -b` only
+type-checks.
+
+## Rules
+
+- Build one milestone at a time; propose a short plan first and stop after it so it can be tried on
+  an iPhone. Ask before adding dependencies beyond the stack in the README.
+- Code, identifiers and commit messages in English. Every word in the UI in Danish.
+- Date logic and the parsing of AI answers need tests: that is where the bugs hide.
+- Errors leave the API as `{ error: { code, message } }` with a Danish `message`.
+- Best-before dates are never "throw it out": the UI says "Overskredet bedst før – tjek varen".
+- Secrets only in `.env` (never committed); every new setting gets a line in `.env.example`.
+- Sign-in and LLM calls use [keeperkit](https://github.com/thomassidor/keeperkit), shared with the
+  other keeper apps. Improve it there rather than working around it here.
+- This repo is public: no names, addresses, domains or other details of a particular household or
+  server.

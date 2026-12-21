@@ -1,0 +1,35 @@
+{
+  "name": "shelfkeeper",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w @shelfkeeper/web",
+    "start": "npm run start -w @shelfkeeper/server",
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "check": "npm run typecheck && npm test",
+    "db:generate": "npm run db:generate -w @shelfkeeper/server --",
+    "user:create": "npm run user:create -w @shelfkeeper/server --",
+    "user:hash": "npm run user:hash -w @shelfkeeper/server"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
+  },
+  "license": "Apache-2.0"
+}

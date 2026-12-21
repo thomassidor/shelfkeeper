@@ -1,0 +1,26 @@
+{
+  "name": "@shelfkeeper/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node src/main.ts",
+    "user:create": "node --env-file-if-exists=../../.env scripts/user-create.ts",
+    "user:hash": "node scripts/user-hash.ts",
+    "db:generate": "drizzle-kit generate"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "drizzle-kit": "^0.31.11"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.10",
+    "keeperkit": "github:thomassidor/keeperkit#cd639ad109a1ddcd340cf2d55d6fd9cb34fe3dd1",
+    "zod": "^4.6.7"
+  }
+}
