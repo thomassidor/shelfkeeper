@@ -201,10 +201,13 @@ describe('items', () => {
     expect(edited.expiry_date).toBe('2029-03-31');
     expect((await req('POST', `/api/items/${item.id}/discard`)).body.item.status).toBe('discarded');
     expect((await req('GET', '/api/items?q=coop')).body.items.map((i: { id: string }) => i.id)).toEqual([copy.id]);
+    const oats = (await add({ name: 'Økologisk havregryn 50%', expiry_date: '2028-01-01' })).body.item;
+    for (const q of ['øko', 'ØKO', '50%']) expect((await req('GET', `/api/items?q=${encodeURIComponent(q)}`)).body.items.map((i: { id: string }) => i.id)).toEqual([oats.id]);
+    expect((await req('GET', '/api/items?q=_')).body.items).toEqual([]);
     expect((await req('GET', '/api/items?status=discarded')).body.items).toHaveLength(1);
     expect((await req('GET', '/api/items/nope')).status).toBe(404);
     const log = db.$client.prepare('SELECT action, user_id FROM audit_log ORDER BY id').all() as { action: string; user_id: string }[];
-    expect(log.map((l) => l.action)).toEqual(['item.create', 'item.duplicate', 'item.update', 'item.discard']);
+    expect(log.map((l) => l.action)).toEqual(['item.create', 'item.duplicate', 'item.update', 'item.discard', 'item.create']);
     expect(log.every((l) => l.user_id)).toBe(true);
   });
 

@@ -111,11 +111,12 @@ export class CaptureReader {
     }
     const rows = db.select().from(photos).where(eq(photos.item_id, itemId)).all();
     rows.sort(byPhotoKind);
-    const images = await Promise.all(rows.map(async (p) => ({ mediaType: 'image/jpeg', data: (await readPhoto(dataDir, p.id)).toString('base64') })));
 
     let read: ReadResult;
     let failed = false;
     try {
+      // Inside the try: a photo that can't be read fails the reading, it doesn't leave the batch "reading".
+      const images = await Promise.all(rows.map(async (p) => ({ mediaType: 'image/jpeg', data: (await readPhoto(dataDir, p.id)).toString('base64') })));
       const { system, prompt } = capturePrompt({ today, known, photos: rows.map((p) => p.kind) });
       const answer = await llm.ask({ system, prompt, schema: CAPTURE_SCHEMA, images });
       audit(db, null, 'capture.read', itemId, { model: answer.model, usage: answer.usage, costUsd: answer.costUsd, tries: answer.tries });

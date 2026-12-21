@@ -20,6 +20,12 @@ export interface PushMessage {
 
 type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
 
+/** A best-before date is never "expired": the product is to be checked, not thrown out. */
+function singleTitle({ item, state }: { item: Item; state: NoticeState }): string {
+  if (state === 'soon') return 'Brug snart';
+  return item.date_type === 'best_before' ? 'Overskredet bedst før' : 'Udløbet';
+}
+
 const counted = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 /**
@@ -57,7 +63,7 @@ export function dailyNotice(
   const only = fresh.length === 1 ? fresh[0]! : null;
   return {
     message: {
-      title: only ? `${only.state === 'expired' ? 'Udløbet' : 'Brug snart'}: ${only.item.name}` : 'Brug snart',
+      title: only ? `${singleTitle(only)}: ${only.item.name}` : 'Brug snart',
       body: parts.join(' · '),
       url: '/#/',
       tag: 'daily',
@@ -71,11 +77,14 @@ export function weeklyMessage(items: Item[], report: PreparednessReport, today: 
   const active = items.filter((i) => i.status === 'active' && !i.capture_status);
   const units = active.reduce((n, i) => n + i.quantity, 0);
   const month = addMonths(today, 1);
-  const soon = active.filter((i) => i.expiry_date && i.expiry_date <= month).length;
+  const expired = (i: Item) => expiryState(i, today, settings) === 'expired';
+  const soon = active.filter((i) => i.expiry_date && i.expiry_date <= month && !expired(i)).length;
   const toCheck = active.filter((i) => i.needs_review).length;
-  const past = active.filter((i) => expiryState(i, today, settings) === 'expired').length;
+  const useByPast = active.filter((i) => expired(i) && i.date_type === 'use_by').length;
+  const bestBeforePast = active.filter((i) => expired(i) && i.date_type === 'best_before').length;
   const parts = [`${counted(units, 'vare', 'varer')} på lager`];
-  if (past) parts.push(`${past} udløbet`);
+  if (useByPast) parts.push(`${useByPast} over sidste anvendelsesdato`);
+  if (bestBeforePast) parts.push(`${bestBeforePast} over bedst før`);
   parts.push(soon ? `${soon} udløber inden for en måned` : 'intet udløber den næste måned');
   if (toCheck) parts.push(`${toCheck} skal tjekkes`);
   if (report.configured) {
