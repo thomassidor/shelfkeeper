@@ -4,3 +4,5 @@ data/
 .env
 *.tsbuildinfo
 certs/
+website/_site/
+website/local.env

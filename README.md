@@ -9,6 +9,13 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 - **Danish UI**, Danish and Nordic date formats ("Bedst før", "Mindst holdbar til", "Sidste
   anvendelsesdato", "Bäst före", dot-matrix prints).
 
+<p>
+  <img src="docs/images/overview.webp" width="200" alt="Overblik: this month and the next five, then what has passed its date and what to use soon, each with a countdown">
+  <img src="docs/images/product.webp" width="200" alt="A product with two batches, oldest first, and Brug én">
+  <img src="docs/images/preparedness.webp" width="200" alt="Beredskab: the stock against the authorities' advice for 3 days">
+  <img src="docs/images/inventory.webp" width="200" alt="Lager: every product, searchable">
+</p>
+
 Status: all four milestones. Photograph a package and Claude reads the product and the date in the
 background; anything it is unsure of lands in the review queue. Sign-in (with a one-time code to
 choose a password the first time), the overview, the inventory, Beredskab, the home screen app
@@ -60,8 +67,9 @@ it back).
 TypeScript throughout. React and Vite, with Space Grotesk (SIL Open Font License, served by the app
 itself); Node 22 and Fastify; SQLite (better-sqlite3) with Drizzle
 migrations; zod schemas shared by the API and the web app. Users, sign-in and setup codes come from
-[keeperkit](https://github.com/thomassidor/keeperkit). Photos are read with the Anthropic API (through keeperkit) and shrunk with `sharp`; uploads use
-`@fastify/multipart`. Later milestones add `web-push`, `node-cron` and `vite-plugin-pwa`.
+[keeperkit](https://github.com/thomassidor/keeperkit). Photos are read by Claude through keeperkit (the Anthropic API, or the Claude Code CLI on a Claude plan) and shrunk with `sharp`; uploads use
+`@fastify/multipart`. Notifications use `web-push`, scheduled on a timer in the server (no cron
+library); the home screen app and offline use come from `vite-plugin-pwa` and Workbox.
 
 ## Run it
 
@@ -127,6 +135,15 @@ for review, and how many were wrong without a flag (the one number that must be 
 | `SHELFKEEPER_BACKUP_DAYS` | `30` | nightly backups kept (at 03:00 in `TZ`); `0` for none |
 | `SHELFKEEPER_BACKUP_DIR` | `<data>/backups` | where they go: a folder per day, photos hard-linked between days |
 | `SHELFKEEPER_HOST`, `SHELFKEEPER_PORT` | `127.0.0.1`, `4323` | where the server listens |
+| `SHELFKEEPER_WEB_DIR` | (`/app/apps/web/dist` in Docker) | the built web app the server serves; unset in development, where Vite serves it |
+| `SHELFKEEPER_CLAUDE_COMMAND` | `claude` | the Claude Code CLI, for `claude-code` |
+
+## The website
+
+`website/` is the project's one-page website, in the app's look, with the screenshots in
+`docs/images/` (a made-up pantry). `npm run site` serves it at http://127.0.0.1:4380, and
+`npm run deploy:website` builds it for its address and runs your own deploy command: see
+[website/README.md](website/README.md).
 
 ## License
 
