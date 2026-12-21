@@ -17,11 +17,18 @@ export interface Config {
   secret: string;
   /** The time zone "today" and the scheduled jobs use. */
   timeZone: string;
+  /** Where the nightly backups go. */
+  backupDir: string;
+  /** How many nightly backups are kept; 0 turns them off. */
+  backupDays: number;
 }
 
 export function loadConfig(): Config {
+  const dataDir = resolve(env.SHELFKEEPER_DATA || 'data');
+  const days = env.SHELFKEEPER_BACKUP_DAYS === undefined || env.SHELFKEEPER_BACKUP_DAYS === '' ? 30 : Number(env.SHELFKEEPER_BACKUP_DAYS);
+  if (!Number.isInteger(days) || days < 0) throw new Error(`SHELFKEEPER_BACKUP_DAYS must be a whole number of days (0 for none), not "${env.SHELFKEEPER_BACKUP_DAYS}"`);
   return {
-    dataDir: resolve(env.SHELFKEEPER_DATA || 'data'),
+    dataDir,
     host: env.SHELFKEEPER_HOST || '127.0.0.1',
     port: Number(env.SHELFKEEPER_PORT || 4323),
     webDir: env.SHELFKEEPER_WEB_DIR ? resolve(env.SHELFKEEPER_WEB_DIR) : '',
@@ -29,5 +36,7 @@ export function loadConfig(): Config {
     adminLogin: (env.SHELFKEEPER_ADMIN || 'admin').trim().toLowerCase(),
     secret: env.SHELFKEEPER_SECRET || '',
     timeZone: env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    backupDir: env.SHELFKEEPER_BACKUP_DIR ? resolve(env.SHELFKEEPER_BACKUP_DIR) : resolve(dataDir, 'backups'),
+    backupDays: days,
   };
 }

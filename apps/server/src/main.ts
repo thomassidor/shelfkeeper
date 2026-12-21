@@ -17,7 +17,9 @@ const reader = new CaptureReader({ db, dataDir: config.dataDir, llm, today: () =
 const push = new Push(db, vapidFromEnv(process.env, config.adminLogin));
 const app = await buildApp({ db, users, reader, push, config, logger: true });
 if (!push.enabled) app.log.warn('SHELFKEEPER_VAPID_PUBLIC_KEY/PRIVATE_KEY are not set: push notifications are off (npm run push:keys makes a pair).');
-const jobs = new Jobs({ db, push, timeZone: config.timeZone, log: (msg) => app.log.info(msg) });
+const backup = { db, dataDir: config.dataDir, dir: config.backupDir, keep: config.backupDays };
+const jobs = new Jobs({ db, push, timeZone: config.timeZone, backup, log: (msg) => app.log.info(msg) });
+if (!config.backupDays) app.log.warn('SHELFKEEPER_BACKUP_DAYS=0: no nightly backups.');
 if (!llm) app.log.warn('ANTHROPIC_API_KEY is not set: photos are saved, but not read (each batch waits for a person).');
 else if (llm.backend === 'claude-code') {
   // Said once at start, so a missing sign-in shows in the log before the first photo.

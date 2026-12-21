@@ -9,10 +9,12 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 - **Danish UI**, Danish and Nordic date formats ("Bedst før", "Mindst holdbar til", "Sidste
   anvendelsesdato", "Bäst före", dot-matrix prints).
 
-Status: milestone 2 of 4. Photograph a package and Claude reads the product and the date in the
+Status: all four milestones. Photograph a package and Claude reads the product and the date in the
 background; anything it is unsure of lands in the review queue. Sign-in (with a one-time code to
-choose a password the first time), the overview and the inventory work too. Offline use and push
-notifications (M3), and backups, CSV export and a print page (M4) come next.
+choose a password the first time), the overview, the inventory, Beredskab, the home screen app
+with offline use and push notifications, and a nightly backup of the database and the photos
+(30 days, in the data folder; see `apps/server/src/backup.ts` for what is in it and how to put
+it back).
 
 ## Screens
 
@@ -122,6 +124,8 @@ for review, and how many were wrong without a flag (the one number that must be 
 | `TZ` | the system's | the household's time zone: what "today" is |
 | `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |
 | `SHELFKEEPER_DATA` | `data` (`/data` in Docker) | database and photos |
+| `SHELFKEEPER_BACKUP_DAYS` | `30` | nightly backups kept (at 03:00 in `TZ`); `0` for none |
+| `SHELFKEEPER_BACKUP_DIR` | `<data>/backups` | where they go: a folder per day, photos hard-linked between days |
 | `SHELFKEEPER_HOST`, `SHELFKEEPER_PORT` | `127.0.0.1`, `4323` | where the server listens |
 
 ## License
