@@ -53,8 +53,10 @@ h1, h2, h3, p { margin: 0; }
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + var(--side))
     calc(var(--tabs-h) + env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + var(--side));
 }
-.top { display: flex; align-items: center; gap: 8px; min-height: 56px; margin-bottom: 8px; }
-.top h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top { display: flex; align-items: center; gap: 6px; min-height: 56px; margin-bottom: 8px; }
+/* 34 px from a 430-wide phone, a little smaller on narrower ones, so "Overblik" fits beside the
+   Beredskab chip and the gear. */
+.top h1 { font-size: clamp(28px, 7.9vw, 34px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top .logo { width: 36px; height: 36px; flex: none; margin-right: 2px; }
 .top .gear { margin-left: auto; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--muted); }
 .top .gear svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -237,9 +239,15 @@ img.thumb { object-fit: cover; }
 .detail-actions .span-all { grid-column: 1 / -1; order: -1; }
 
 /* Beredskab: the way there, the family, the groups and the checklist. */
-.prep-chip { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.prep-chip { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .prep-chip b { font-weight: 700; }
 .prep-chip + .gear { margin-left: 0; }
+/* Narrower than any current iPhone (an SE of the first generation): the chip gets a line of its own. */
+@media (max-width: 359px) {
+  .top:has(.prep-chip) { flex-wrap: wrap; }
+  .top .prep-chip { order: 1; margin-left: 0; }
+  .top .prep-chip + .gear { margin-left: auto; }
+}
 .settings-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 14px; text-decoration: none; }
 .settings-link strong { display: block; font-size: 16px; color: var(--ink); }
 .settings-link > span:last-child { font-size: 26px; color: var(--muted); }
