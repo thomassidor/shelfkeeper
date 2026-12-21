@@ -41,6 +41,12 @@ notifications (M3), and backups, CSV export and a print page (M4) come next.
   (medicine, radio, torch, cash, nappies by the children's ages, …) is a list to tick off.
 - **Familien** (in Indstillinger): adults, children by birth month, pets, warm or cold meals,
   diet and the number of days. The targets are worked out from it.
+- **On the home screen** (Safari → Del → Føj til hjemmeskærm; Overblik shows how until it's done):
+  the app opens without a network and shows the last stock it saw, read-only, with "Offline – viser
+  data fra kl. 14:32". Photos taken offline wait on the phone and are sent when the network is
+  back. Notifications (Indstillinger → Slå notifikationer til, then "Send en test"): one each
+  morning (08:00 by default) when something has newly reached "Brug snart" or its date, and an
+  overview on Sundays at 10. iOS sends push only to an app on the home screen (iOS 16.4+).
 - **Indstillinger**: when "Brug snart" starts (3 days before a use-by date, 60 before best-before,
   by default) and where new things go.
 
@@ -108,6 +114,8 @@ for review, and how many were wrong without a flag (the one number that must be 
 | `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them |
 | `SHELFKEEPER_OPEN_FOOD_FACTS` | `false` | ask Open Food Facts for the name and brand of a barcode not saved before |
 | `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the session cookies |
+| `SHELFKEEPER_VAPID_PUBLIC_KEY`, `SHELFKEEPER_VAPID_PRIVATE_KEY` | | web push; `npm run push:keys` makes a pair. Without them push is off |
+| `SHELFKEEPER_VAPID_SUBJECT` | `mailto:` + the admin's login | how push services can reach whoever runs the server |
 | `TZ` | the system's | the household's time zone: what "today" is |
 | `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |
 | `SHELFKEEPER_DATA` | `data` (`/data` in Docker) | database and photos |

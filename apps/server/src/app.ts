@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { checklist, ConsumeBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
+import { checklist, ConsumeBody, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
 import { ZodError, type ZodType } from 'zod';
 import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
@@ -14,6 +14,7 @@ import { ApiFailure } from './errors.ts';
 import { buildOverview, consumeItem, createCaptureItem, createItem, discardItem, duplicateItem, getItem, listItems, updateItem } from './items.ts';
 import { readPhoto, removePhoto, storePhoto } from './photos.ts';
 import type { CaptureReader } from './reader.ts';
+import type { Push } from './push.ts';
 import { eq } from 'drizzle-orm';
 import { photos as photosTable } from './db/schema.ts';
 import { getSettings, updateSettings } from './settings.ts';
@@ -29,6 +30,8 @@ export interface AppOptions {
   users: Users;
   /** Reads captures in the background; without one, captures stay "reading" (tests). */
   reader?: CaptureReader | null;
+  /** Web push; without one (or without VAPID keys) push is off. */
+  push?: Push | null;
   config: Pick<Config, 'webDir' | 'trustProxy' | 'timeZone' | 'dataDir'>;
   logger?: boolean;
   /** For tests: a fixed "today". */
@@ -73,7 +76,7 @@ function userFailure(e: unknown): never {
   throw e;
 }
 
-export async function buildApp({ db, users, reader = null, config, logger = false, today }: AppOptions) {
+export async function buildApp({ db, users, reader = null, push = null, config, logger = false, today }: AppOptions) {
   const app = Fastify({ logger, trustProxy: config.trustProxy, bodyLimit: 1_000_000 });
   const todayNow = today ?? (() => todayIn(config.timeZone));
   const limiter = createLoginLimiter();
@@ -273,6 +276,32 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     const { family, preparedness_checked } = getSettings(db);
     const today = todayNow();
     return { report: preparednessReport(listItems(db, { status: 'active' }), family, today), checklist: checklist(family, today), checked: preparedness_checked };
+  });
+
+  // Push: the key a phone subscribes with, its subscription, and a test to see it arrive.
+  const pushOn = () => {
+    if (!push?.enabled) throw new ApiFailure(503, 'push_off', 'Notifikationer er ikke sat op på serveren');
+    return push;
+  };
+  app.get('/api/push', async (req) => ({ publicKey: push?.vapid?.publicKey ?? null, devices: push?.count(user(req).id) ?? 0 }));
+
+  app.post('/api/push/subscribe', async (req, reply) => {
+    pushOn().subscribe(user(req).id, parse(PushSubscriptionBody, req.body));
+    return reply.status(201).send({ ok: true });
+  });
+
+  app.delete('/api/push/subscribe', async (req) => {
+    pushOn().unsubscribe(parse(PushEndpointBody, req.body).endpoint);
+    return { ok: true };
+  });
+
+  app.post('/api/push/test', async (req) => {
+    const me = user(req);
+    const p = pushOn();
+    if (!p.count(me.id)) throw new ApiFailure(400, 'no_subscription', 'Ingen af dine enheder har slået notifikationer til');
+    const r = await p.send({ title: 'Shelfkeeper', body: 'Det virker: notifikationer når frem.', url: '/#/indstillinger', tag: 'test' }, [me.id]);
+    if (!r.sent) throw new ApiFailure(502, 'push_failed', 'Notifikationen kunne ikke sendes. Slå dem til igen på telefonen.');
+    return r;
   });
 
   app.get('/api/settings', async () => ({ settings: getSettings(db) }));

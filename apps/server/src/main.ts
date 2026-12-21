@@ -5,6 +5,8 @@ import { CaptureReader, createReaderLlm } from './reader.ts';
 import { loadSecret, openUsers } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db/index.ts';
+import { Jobs } from './jobs.ts';
+import { Push, vapidFromEnv } from './push.ts';
 
 const config = loadConfig();
 const db = openDb(join(config.dataDir, 'shelfkeeper.db'));
@@ -12,7 +14,10 @@ const users = openUsers(db, { secret: loadSecret(config.secret, join(config.data
 const llm = createReaderLlm();
 const openFoodFacts = process.env.SHELFKEEPER_OPEN_FOOD_FACTS === 'true';
 const reader = new CaptureReader({ db, dataDir: config.dataDir, llm, today: () => todayIn(config.timeZone), openFoodFacts });
-const app = await buildApp({ db, users, reader, config, logger: true });
+const push = new Push(db, vapidFromEnv(process.env, config.adminLogin));
+const app = await buildApp({ db, users, reader, push, config, logger: true });
+if (!push.enabled) app.log.warn('SHELFKEEPER_VAPID_PUBLIC_KEY/PRIVATE_KEY are not set: push notifications are off (npm run push:keys makes a pair).');
+const jobs = new Jobs({ db, push, timeZone: config.timeZone, log: (msg) => app.log.info(msg) });
 if (!llm) app.log.warn('ANTHROPIC_API_KEY is not set: photos are saved, but not read (each batch waits for a person).');
 else if (llm.backend === 'claude-code') {
   // Said once at start, so a missing sign-in shows in the log before the first photo.
@@ -37,6 +42,7 @@ if (setup) {
 }
 
 const shutdown = async () => {
+  jobs.stop();
   await app.close();
   await Promise.race([reader.whenIdle(), new Promise((r) => setTimeout(r, 5000))]);
   db.$client.close();
@@ -46,3 +52,4 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 await app.listen({ host: config.host, port: config.port });
+jobs.start();

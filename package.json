@@ -19,6 +19,7 @@
     "check": "npm run typecheck && npm test",
     "db:generate": "npm run db:generate -w @shelfkeeper/server --",
     "user:setup-code": "npm run user:setup-code -w @shelfkeeper/server --",
+    "push:keys": "npm run push:keys -w @shelfkeeper/server",
     "eval:extraction": "node --env-file-if-exists=.env scripts/eval-extraction.ts"
   },
   "devDependencies": {

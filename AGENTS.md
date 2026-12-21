@@ -10,9 +10,9 @@ and SQLite) serves the API and the built React app; it runs in Docker behind HTT
 
 | Folder | What |
 | --- | --- |
-| `packages/shared/` | Zod schemas, date logic (`dates.ts`), batches grouped into products and the countdown (`grouping.ts`), reading a photo's answer and the prompt (`extraction.ts`), the family's preparedness targets against the stock and the checklist (`preparedness.ts`, after kriseinformation.dk), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
-| `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies), photos (`src/photos.ts`), the background reader (`src/reader.ts`), barcode memory (`src/products.ts`). |
-| `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`, the look in `src/styles.css` (Space Grotesk in `public/fonts/`). |
+| `packages/shared/` | Zod schemas, date logic (`dates.ts`), batches grouped into products and the countdown (`grouping.ts`), reading a photo's answer and the prompt (`extraction.ts`), the family's preparedness targets against the stock and the checklist (`preparedness.ts`, after kriseinformation.dk), what the notifications say and when (`notifications.ts`), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
+| `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies), photos (`src/photos.ts`), the background reader (`src/reader.ts`), barcode memory (`src/products.ts`), web push (`src/push.ts`) and the daily and weekly notifications (`src/jobs.ts`). |
+| `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`, the look in `src/styles.css` (Space Grotesk in `public/fonts/`), the service worker in `src/sw.ts` (offline and push; production builds only), the offline photo queue in `src/queue.ts`. Icons: `node scripts/icons.ts` makes the PNGs from `public/icon.svg`. |
 
 ## Commands
 
@@ -23,6 +23,7 @@ npm run check          # type-check and all tests: what CI runs
 npm run build          # the web app into apps/web/dist
 npm run db:generate -- --name <what>   # after changing apps/server/src/db/schema.ts
 npm run user:setup-code -- <login>     # a new one-time code for a local user (forgot the password)
+npm run push:keys                      # a pair of VAPID keys for web push
 npm run eval:extraction [-- <folder>]  # how well photos are read (needs ANTHROPIC_API_KEY or SHELFKEEPER_READ_WITH=claude-code; fixtures/captures/)
 ```
 

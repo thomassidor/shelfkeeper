@@ -97,6 +97,13 @@ export const LoginBody = z.object({
   password: z.string().min(1, 'Skriv din adgangskode').max(500),
 });
 
+/** A phone's push subscription, as PushSubscription.toJSON() gives it. */
+export const PushSubscriptionBody = z.object({
+  endpoint: z.string().url().startsWith('https://').max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+export const PushEndpointBody = z.object({ endpoint: z.string().max(1000) });
+
 export const SetupCodeBody = z.object({ code: z.string().trim().min(4, 'Skriv engangskoden').max(64) });
 
 export const PasswordBody = z.object({

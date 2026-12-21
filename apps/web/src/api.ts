@@ -14,6 +14,31 @@ export class ApiError extends Error {
 /** Set by App: called when the server says the session is gone. */
 export const onUnauthorized = { current: () => {} };
 
+/**
+ * Offline: when the last answer came from the service worker's store, the time it was saved (an
+ * ISO string, or '' if unknown); null while the server answers. Screens show a banner.
+ */
+let offlineSince: string | null = null;
+const offlineListeners = new Set<(since: string | null) => void>();
+export const offline = {
+  get: () => offlineSince,
+  subscribe(fn: (since: string | null) => void) {
+    offlineListeners.add(fn);
+    return () => void offlineListeners.delete(fn);
+  },
+};
+function setOffline(since: string | null) {
+  if (since === offlineSince) return;
+  offlineSince = since;
+  offlineListeners.forEach((fn) => fn(since));
+}
+
+/** Signing out: nothing of the household stays in the phone's offline store. */
+export async function forgetOfflineData(): Promise<void> {
+  if (!('caches' in window)) return;
+  await Promise.all(['shelfkeeper-api', 'shelfkeeper-photos'].map((c) => caches.delete(c)));
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -24,8 +49,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    if (method !== 'GET') setOffline(offlineSince ?? '');
     throw new ApiError(0, 'offline', 'Ingen forbindelse til serveren');
   }
+  const saved = res.headers.get('x-shelfkeeper-offline');
+  if (method === 'GET') setOffline(saved);
+  else if (saved === null) setOffline(null);
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized.current();
@@ -61,6 +90,10 @@ export const api = {
   discard: (id: string, count?: number) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/discard`, count ? { count } : {}),
   duplicate: (id: string) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/duplicate`, {}),
   preparedness: () => call<{ report: PreparednessReport; checklist: ChecklistSection[]; checked: string[] }>('GET', '/api/preparedness'),
+  push: () => call<{ publicKey: string | null; devices: number }>('GET', '/api/push'),
+  subscribePush: (subscription: PushSubscriptionJSON) => call<{ ok: true }>('POST', '/api/push/subscribe', subscription),
+  unsubscribePush: (endpoint: string) => call<{ ok: true }>('DELETE', '/api/push/subscribe', { endpoint }),
+  testPush: () => call<{ sent: number }>('POST', '/api/push/test', {}),
   settings: () => call<{ settings: Settings }>('GET', '/api/settings'),
   saveSettings: (patch: Partial<Settings>) => call<{ settings: Settings }>('PATCH', '/api/settings', patch),
 };

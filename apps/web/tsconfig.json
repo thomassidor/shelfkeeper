@@ -8,5 +8,6 @@
     "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"],
+  "exclude": ["src/sw.ts"],
   "references": [{ "path": "../../packages/shared" }]
 }

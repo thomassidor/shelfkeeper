@@ -89,3 +89,16 @@ export const auditLog = sqliteTable(
   },
   (t) => [index('audit_item').on(t.item_id, t.at)],
 );
+
+/** What the daily notification last said about a batch ('soon' or 'expired'), so it says it once. */
+export const notified = sqliteTable('notified', {
+  item_id: text('item_id').primaryKey(),
+  state: text('state', { enum: ['soon', 'expired'] }).notNull(),
+});
+
+/** When each scheduled job last ran (the local date), so a restart doesn't send it twice. */
+export const jobRuns = sqliteTable('job_runs', {
+  name: text('name').primaryKey(),
+  last_date: text('last_date').notNull(),
+  at: text('at').notNull().default(now),
+});

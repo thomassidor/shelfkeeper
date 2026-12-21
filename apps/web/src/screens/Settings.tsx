@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { LOCATIONS, LOCATION_LABELS, type Settings } from '@shelfkeeper/shared/web';
-import { api, type User } from '../api.ts';
+import { api, forgetOfflineData, type User } from '../api.ts';
 import { ErrorBox } from '../components.tsx';
 import { href } from '../router.ts';
 import { Household } from './Household.tsx';
+import { Notifications } from './Notifications.tsx';
 import { useToast } from '../toast.tsx';
 
 function familySummary(f: Settings['family']): string {
@@ -37,6 +38,7 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
 
   async function logout() {
     await api.logout().catch(() => {});
+    await forgetOfflineData().catch(() => {});
     onLogout();
   }
 
@@ -92,7 +94,8 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
               ))}
             </select>
           </label>
-          <p className="hint">Notifikationer, eksport og installationsguide kommer i en senere version.</p>
+          <Notifications settings={settings} save={save} />
+          <p className="hint">Eksport og udskrift kommer i en senere version.</p>
         </form>
       )}
       {user.role === 'admin' && <Household me={user} />}
