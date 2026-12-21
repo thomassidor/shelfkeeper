@@ -8,6 +8,7 @@ import { ItemForm } from './screens/ItemForm.tsx';
 import { ChoosePassword } from './screens/ChoosePassword.tsx';
 import { Login } from './screens/Login.tsx';
 import { Overview } from './screens/Overview.tsx';
+import { ProductScreen } from './screens/Product.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
 
 export function App() {
@@ -34,12 +35,12 @@ export function App() {
         {route.name === 'inventory' && <Inventory />}
         {route.name === 'new' && <ItemForm key="new" />}
         {route.name === 'item' && <ItemForm key={route.id} id={route.id} />}
+        {route.name === 'product' && <ProductScreen key={route.key} productKey={route.key} />}
         {route.name === 'settings' && <SettingsScreen user={user} onLogout={() => setUser(null)} />}
         {route.name === 'review' && <ReviewQueue />}
       </main>
       <nav className="tabs" aria-label="Hovedmenu">
         <a href={href.overview} aria-current={route.name === 'overview' ? 'page' : undefined}>
-          <TabIcon d="M4 13h6V4H4zm10 7h6V11h-6zM4 20h6v-4H4zm10-11h6V4h-6z" />
           Overblik
         </a>
         <button type="button" className="tab-add" aria-label="Tag billede af en vare" onClick={() => capture.start()}>
@@ -48,7 +49,6 @@ export function App() {
           </svg>
         </button>
         <a href={href.inventory} aria-current={route.name === 'inventory' ? 'page' : undefined}>
-          <TabIcon d="M4 6h16M4 12h16M4 18h10" />
           Lager
         </a>
       </nav>
@@ -56,10 +56,3 @@ export function App() {
   );
 }
 
-function TabIcon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}

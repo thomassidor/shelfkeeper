@@ -1,5 +1,5 @@
-// Hash routes, so any path works offline and from the home screen: #/, #/lager, #/ny, #/vare/<id>,
-// #/indstillinger, #/tjek.
+// Hash routes, so any path works offline and from the home screen: #/, #/lager, #/ny, #/vare/<id>
+// (one batch), #/produkt/<key> (all batches of a product), #/indstillinger, #/tjek.
 import { useEffect, useState } from 'react';
 
 export type Route =
@@ -7,6 +7,7 @@ export type Route =
   | { name: 'inventory' }
   | { name: 'new' }
   | { name: 'item'; id: string }
+  | { name: 'product'; key: string }
   | { name: 'settings' }
   | { name: 'review' };
 
@@ -14,6 +15,8 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
   const item = /^\/vare\/([^/]+)$/.exec(path);
   if (item) return { name: 'item', id: decodeURIComponent(item[1]!) };
+  const product = /^\/produkt\/([^/]+)$/.exec(path);
+  if (product) return { name: 'product', key: decodeURIComponent(product[1]!) };
   if (path === '/lager') return { name: 'inventory' };
   if (path === '/ny') return { name: 'new' };
   if (path === '/indstillinger') return { name: 'settings' };
@@ -26,6 +29,7 @@ export const href = {
   inventory: '#/lager',
   new: '#/ny',
   item: (id: string) => `#/vare/${encodeURIComponent(id)}`,
+  product: (key: string) => `#/produkt/${encodeURIComponent(key)}`,
   settings: '#/indstillinger',
   review: '#/tjek',
 };

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, CATEGORY_LABELS, compareByExpiry, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
+import { CATEGORIES, CATEGORY_LABELS, groupByProduct, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { ErrorBox, ItemCard, SettingsLink } from '../components.tsx';
+import { ErrorBox, ProductRow, SettingsLink } from '../components.tsx';
 
 export function Inventory() {
   const [items, setItems] = useState<Item[] | null>(null);
@@ -31,10 +31,11 @@ export function Inventory() {
     const list = (items ?? []).filter(
       (i) => !needle || i.name.toLocaleLowerCase('da').includes(needle) || (i.brand ?? '').toLocaleLowerCase('da').includes(needle),
     );
-    return list.sort(sort === 'date' ? compareByExpiry : (a, b) => a.name.localeCompare(b.name, 'da'));
+    const products = groupByProduct(list);
+    return sort === 'date' ? products : products.sort((a, b) => a.name.localeCompare(b.name, 'da'));
   }, [items, q, sort]);
 
-  const units = shown.reduce((n, i) => n + i.quantity, 0);
+  const units = shown.reduce((n, p) => n + p.quantity, 0);
 
   return (
     <>
@@ -70,12 +71,14 @@ export function Inventory() {
       {error && <ErrorBox error={error} retry={load} />}
       {items && (
         <p className="summary">
-          {shown.length} {shown.length === 1 ? 'parti' : 'partier'} · {units} stk
+          {shown.length} {shown.length === 1 ? 'vare' : 'varer'} · {units} stk
         </p>
       )}
-      {shown.map((item) => (
-        <ItemCard key={item.id} item={item} today={today} settings={settings} onChange={load} />
-      ))}
+      <div className="bleed">
+        {shown.map((product) => (
+          <ProductRow key={product.key} product={product} today={today} settings={settings} />
+        ))}
+      </div>
     </>
   );
 }

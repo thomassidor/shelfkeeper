@@ -22,16 +22,23 @@ notifications (M3), and backups, CSV export and a print page (M4) come next.
   only the date is read.
 - **Tjek-kø**: what needs a person, one at a time: the photo large, what was read, the date to
   fix, **Godkend**.
-- **Overblik**: what needs a look, what has expired, what to use soon, the next six months and the
-  rest. "Brugt én" takes one from the batch, "Kasseret" throws it out; both can be undone for 5 s.
-- **Lager**: everything, searchable, filtered by category and place, sorted by date or name.
-- **Varedetalje**: every field, "Kopiér parti" and the actions.
+- **Overblik**: this month and the next five on top (how many batches run out in each; tap a month
+  to see them), then the products in bands: to check, expired, use soon, the next six months and the rest.
+  One row per product, however many batches: the big number is the days (or months) its oldest
+  batch has left.
+- **Varen**: one product with all its batches, oldest first, and its photos. **Brug én** takes
+  from the oldest; when there are several batches it first shows the date to look for ("Tag den
+  ældste"), and "Jeg tog en anden" takes from the one you did take. **Kassér én** asks which one.
+  Both can be undone for 5 s.
+- **Lager**: every product, searchable, filtered by category and place, sorted by date or name.
+- **Partiet** ("Rediger"): every field of one batch, "Kopiér parti" and "Kassér hele partiet".
 - **Indstillinger**: when "Brug snart" starts (3 days before a use-by date, 60 before best-before,
   by default) and where new things go.
 
 ## Stack
 
-TypeScript throughout. React and Vite; Node 22 and Fastify; SQLite (better-sqlite3) with Drizzle
+TypeScript throughout. React and Vite, with Space Grotesk (SIL Open Font License, served by the app
+itself); Node 22 and Fastify; SQLite (better-sqlite3) with Drizzle
 migrations; zod schemas shared by the API and the web app. Users, sign-in and setup codes come from
 [keeperkit](https://github.com/thomassidor/keeperkit). Photos are read with the Anthropic API (through keeperkit) and shrunk with `sharp`; uploads use
 `@fastify/multipart`. Later milestones add `web-push`, `node-cron` and `vite-plugin-pwa`.

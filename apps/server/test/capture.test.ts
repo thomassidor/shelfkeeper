@@ -88,7 +88,7 @@ describe('captures', () => {
     expect(item.photos).toHaveLength(1);
 
     const during = await app.inject({ url: '/api/overview', headers: { cookie } });
-    expect(during.json().sections[0].items.map((i: { id: string }) => i.id)).toEqual([itemId]);
+    expect(during.json().sections[0].products.map((p: { batches: { id: string }[] }) => p.batches[0]!.id)).toEqual([itemId]);
 
     await reader.whenIdle();
     const done = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();

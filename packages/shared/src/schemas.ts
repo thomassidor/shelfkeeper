@@ -83,6 +83,8 @@ export const ItemQuery = z.object({
 });
 
 export const ConsumeBody = z.object({ count: z.number().int().min(1).max(9999).default(1) });
+/** Without a count the whole batch is discarded; with one, that many units. */
+export const DiscardBody = z.object({ count: z.number().int().min(1).max(9999).optional() });
 
 export const LoginBody = z.object({
   email: z.string().trim().toLowerCase().email('Skriv en gyldig e-mailadresse').max(200),
@@ -181,9 +183,23 @@ export const CaptureExtraction = z.object({
 export type CaptureExtraction = z.infer<typeof CaptureExtraction>;
 
 export type OverviewSectionKey = 'review' | 'expired' | 'soon' | 'six_months' | 'rest';
+/** Batches of one product (same barcode, else same name), oldest first. */
+export interface Product {
+  /** "b:<barcode>" or "n:<name in lower case>"; the product page's address. */
+  key: string;
+  name: string;
+  brand: string | null;
+  category: Item['category'];
+  unit_size: string | null;
+  /** Units in all its batches. */
+  quantity: number;
+  batches: Item[];
+}
+
 export interface Overview {
   today: string;
-  sections: { key: OverviewSectionKey; title: string; items: Item[] }[];
+  /** Each product sits in the section of its oldest batch; a batch to check stands on its own. */
+  sections: { key: OverviewSectionKey; title: string; products: Product[] }[];
 }
 
 export interface ApiError {
