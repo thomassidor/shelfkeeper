@@ -19,7 +19,7 @@ import {
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { ErrorBox } from '../components.tsx';
+import { DatePhoto, ErrorBox } from '../components.tsx';
 import { go, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -196,7 +196,8 @@ export function ItemForm({ id }: { id?: string }) {
         <h1>{item ? item.name : 'Ny vare'}</h1>
       </header>
 
-      {item && item.photos.length > 0 && (
+      {/* to be checked, the photos are by the date (DatePhoto) */}
+      {item && item.photos.length > 0 && !item.needs_review && (
         <div className="detail-photos">
           {item.photos.map((p) => (
             <img key={p.id} src={`/photos/${p.id}`} alt={PHOTO_KIND_LABELS[p.kind]} loading="lazy" />
@@ -279,6 +280,7 @@ export function ItemForm({ id }: { id?: string }) {
 
         <fieldset>
           <legend>Dato</legend>
+          {item?.needs_review && item.photos.length > 0 && <DatePhoto photos={item.photos} raw={item.date_raw} />}
           <div className="segmented" role="radiogroup" aria-label="Datotype">
             {DATE_TYPES.map((t) => (
               <button type="button" key={t} role="radio" aria-checked={draft.date_type === t} onClick={() => set('date_type', t)}>
@@ -305,7 +307,7 @@ export function ItemForm({ id }: { id?: string }) {
               {draft.precision !== 'day' && <p className="hint">Gemmes som sidste dag i {draft.precision === 'month' ? 'måneden' : 'året'}.</p>}
             </>
           )}
-          {item?.date_raw && <p className="hint">Aflæst: “{item.date_raw}”</p>}
+          {item?.date_raw && !(item.needs_review && item.photos.length) && <p className="hint">Aflæst: “{item.date_raw}”</p>}
         </fieldset>
 
         {error && (
