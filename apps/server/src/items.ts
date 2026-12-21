@@ -4,15 +4,18 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import {
   compareByExpiry,
+  groupByProduct,
   ItemCreate,
   ItemPatch,
   normalizeExpiry,
   overviewSection,
   SECTION_ORDER,
   SECTION_TITLES,
+  singleProduct,
   type Item,
   type ItemQuery,
   type Overview,
+  type Product,
   type ReadResult,
   type Settings,
 } from '@shelfkeeper/shared';
@@ -121,11 +124,16 @@ export function consumeItem(db: Db, userId: number, id: string, count: number): 
   return getItem(db, id);
 }
 
-export function discardItem(db: Db, userId: number, id: string): Item {
+/** Discards `count` units, or the whole batch without a count; at none left the batch is discarded. */
+export function discardItem(db: Db, userId: number, id: string, count?: number): Item {
   const item = getItem(db, id);
+  const quantity = count === undefined ? 0 : Math.max(0, item.quantity - count);
   const now = new Date().toISOString();
-  db.update(items).set({ status: 'discarded', closed_at: now, updated_at: now }).where(eq(items.id, id)).run();
-  audit(db, userId, 'item.discard', id, { quantity: item.quantity });
+  db.update(items)
+    .set({ quantity, updated_at: now, ...(quantity === 0 ? { status: 'discarded' as const, closed_at: now } : {}) })
+    .where(eq(items.id, id))
+    .run();
+  audit(db, userId, 'item.discard', id, count === undefined ? { quantity: item.quantity } : { count, from: item.quantity, to: quantity });
   return getItem(db, id);
 }
 
@@ -140,12 +148,20 @@ export function duplicateItem(db: Db, userId: number, id: string): Item {
   return getItem(db, newId);
 }
 
+/**
+ * The overview: products, each in the section of its oldest batch. A batch that is being read or
+ * needs a person stands on its own under "Skal tjekkes", and is left out of its product.
+ */
 export function buildOverview(list: Item[], today: string, settings: Settings): Overview {
-  const groups = new Map(SECTION_ORDER.map((key) => [key, [] as Item[]]));
-  for (const item of list) groups.get(overviewSection(item, today, settings))!.push(item);
+  const groups = new Map(SECTION_ORDER.map((key) => [key, [] as Product[]]));
+  const toCheck = list.filter((i) => overviewSection(i, today, settings) === 'review').sort(compareByExpiry);
+  groups.get('review')!.push(...toCheck.map(singleProduct));
+  for (const product of groupByProduct(list.filter((i) => !toCheck.includes(i)))) {
+    groups.get(overviewSection(product.batches[0]!, today, settings))!.push(product);
+  }
   return {
     today,
-    sections: SECTION_ORDER.map((key) => ({ key, title: SECTION_TITLES[key], items: groups.get(key)!.sort(compareByExpiry) })),
+    sections: SECTION_ORDER.map((key) => ({ key, title: SECTION_TITLES[key], products: groups.get(key)! })),
   };
 }
 

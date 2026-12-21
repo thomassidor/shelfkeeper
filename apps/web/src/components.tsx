@@ -1,117 +1,106 @@
-import { CATEGORY_LABELS, expiredNote, expiryState, relativeDate, type Item, type Settings } from '@shelfkeeper/shared/web';
-import { api } from './api.ts';
+import {
+  CATEGORY_LABELS,
+  countdown,
+  expiredNote,
+  expiryState,
+  monthsAhead,
+  type Item,
+  type Product,
+  type Settings,
+} from '@shelfkeeper/shared/web';
 import { href } from './router.ts';
-import { useToast } from './toast.tsx';
 
-const SHORT: Record<Item['category'], string> = {
-  konserves: 'Ko',
-  tørvarer: 'Tø',
-  pasta_ris_korn: 'Pa',
-  drikkevarer: 'Dr',
-  vand: 'Va',
-  frost: 'Fr',
-  køl: 'Kø',
-  snacks: 'Sn',
-  baby: 'Ba',
-  andet: 'An',
-};
+type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
+export type Tone = 'muted' | 'warn' | 'bad';
 
-/** The thumbnail: the first photo, or the category's letters for a batch entered by hand. */
-export function Thumb({ item }: { item: Item }) {
-  const photo = item.photos[0];
-  if (photo) return <img className="thumb" src={`/photos/${photo.id}?size=thumb`} alt="" loading="lazy" />;
+/** A batch's colour: bad only near or past a use-by date; best before is never more than warn. */
+export function toneOf(batch: Item, today: string, settings?: Thresholds): Tone {
+  if (!settings) return 'muted';
+  const state = expiryState(batch, today, settings);
+  if (state !== 'expired' && state !== 'soon') return 'muted';
+  return batch.date_type === 'use_by' ? 'bad' : 'warn';
+}
+
+export function Countdown({ batch, today, settings }: { batch: Item; today: string; settings?: Thresholds }) {
+  const c = countdown(batch.expiry_date, today, batch.date_type);
   return (
-    <div className={`thumb cat-${item.category}`} aria-hidden="true">
-      {SHORT[item.category]}
+    <div className={`countdown tone-${toneOf(batch, today, settings)}${c.days === null ? ' none' : ''}`} aria-hidden="true">
+      <b>{c.value}</b>
+      <span>{c.unit}</span>
     </div>
   );
 }
 
-export function dateLine(item: Item, today: string, settings?: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>) {
-  if (item.date_type === 'none' || !item.expiry_date) return { text: 'Ingen dato', tone: 'muted' as const };
-  const text = relativeDate(item.expiry_date, today, item.date_type);
-  const state = settings ? expiryState(item, today, settings) : null;
-  const tone = state === 'expired' ? (item.date_type === 'use_by' ? 'bad' : 'warn') : state === 'soon' ? 'warn' : 'muted';
-  return { text: text[0]!.toUpperCase() + text.slice(1), tone };
+/** How a countdown reads aloud: "Hvide bønner, 24 dage". */
+export function spoken(batch: Item, today: string): string {
+  const c = countdown(batch.expiry_date, today, batch.date_type);
+  return c.days === null ? 'ingen dato' : `${c.value.replace('−', 'minus ')} ${c.unit}`;
 }
 
-interface CardProps {
-  item: Item;
-  today: string;
-  settings?: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
-  onChange: () => void;
-}
-
-export function ItemCard({ item, today, settings, onChange }: CardProps) {
-  const toast = useToast();
-  const { text, tone } = dateLine(item, today, settings);
-  if (item.capture_status === 'reading') {
+/**
+ * One product in a list: the countdown of its oldest batch, its name and what there is. No photo
+ * and no buttons: the row is the way to the product. A batch to check goes to its own page.
+ */
+export function ProductRow({ product, today, settings, single }: { product: Product; today: string; settings?: Thresholds; single?: boolean }) {
+  const oldest = product.batches[0]!;
+  if (oldest.capture_status === 'reading') {
     return (
-      <article className="card reading" aria-busy="true">
-        <div className="card-main">
-          <Thumb item={item} />
-          <div className="card-text">
-            <h3>Aflæser …</h3>
-            <p className="meta">Produkt og dato bliver læst af billedet</p>
-          </div>
+      <a className="item-row reading" href={href.item(oldest.id)} aria-busy="true">
+        <div className="countdown">
+          <span className="spinner" aria-hidden="true" />
         </div>
-      </article>
-    );
-  }
-  const expired = settings && expiryState(item, today, settings) === 'expired';
-
-  async function consume() {
-    const before = item.quantity;
-    try {
-      await api.consume(item.id, 1);
-      onChange();
-      toast(before === 1 ? `${item.name}: sidste brugt` : `${item.name}: én brugt`, async () => {
-        await api.update(item.id, { quantity: before, status: 'active' });
-        onChange();
-      });
-    } catch (e) {
-      toast((e as Error).message);
-    }
-  }
-  async function discard() {
-    try {
-      await api.discard(item.id);
-      onChange();
-      toast(`${item.name}: kasseret`, async () => {
-        await api.update(item.id, { status: 'active' });
-        onChange();
-      });
-    } catch (e) {
-      toast((e as Error).message);
-    }
-  }
-
-  return (
-    <article className="card">
-      <a className="card-main" href={href.item(item.id)}>
-        <Thumb item={item} />
-        <div className="card-text">
-          <h3>{item.name}</h3>
-          <p className="meta">
-            {item.quantity} stk{item.unit_size ? ` · ${item.unit_size}` : ''} · {CATEGORY_LABELS[item.category]}
-          </p>
-          <p className={`date tone-${tone}`}>{text}</p>
-          {item.needs_review && item.review_reason && <p className="review">{item.review_reason}</p>}
-          {expired && <p className={`note tone-${item.date_type === 'use_by' ? 'bad' : 'warn'}`}>{expiredNote(item.date_type)}</p>}
+        <div className="row-text">
+          <h3>Aflæser …</h3>
+          <p className="meta">Produkt og dato bliver læst af billedet</p>
         </div>
       </a>
-      <div className="card-actions">
-        <button type="button" onClick={consume}>
-          Brugt én
-        </button>
-        <button type="button" onClick={discard}>
-          Kasseret
-        </button>
-        <a className="button" href={href.item(item.id)}>
-          Rediger
-        </a>
+    );
+  }
+  const batches = product.batches.length;
+  const facts = [
+    `${product.quantity} stk`,
+    batches > 1 ? `${batches} partier` : product.unit_size,
+    CATEGORY_LABELS[product.category],
+  ].filter(Boolean);
+  const expired = settings && expiryState(oldest, today, settings) === 'expired';
+  return (
+    <a className="item-row" href={single ? href.item(oldest.id) : href.product(product.key)} aria-label={`${product.name}, ${spoken(oldest, today)}`}>
+      <Countdown batch={oldest} today={today} settings={settings} />
+      <div className="row-text">
+        <h3>{product.name}</h3>
+        <p className="meta">{facts.join(' · ')}</p>
+        {oldest.needs_review && oldest.review_reason && <p className="review">{oldest.review_reason}</p>}
+        {expired && <p className={`note tone-${oldest.date_type === 'use_by' ? 'bad' : 'warn'}`}>{expiredNote(oldest.date_type)}</p>}
       </div>
-    </article>
+    </a>
+  );
+}
+
+const MONTH_SHORT = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const MONTH_NAMES = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+
+export function monthName(month: string): string {
+  return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+}
+
+/** This month and the next five, with how many batches run out in each; a month can be chosen to filter on. */
+export function MonthStrip({ batches, today, chosen, onChoose }: { batches: Item[]; today: string; chosen: string | null; onChoose: (month: string | null) => void }) {
+  return (
+    <div className="months" role="group" aria-label="De næste seks måneder">
+      {monthsAhead(batches, today).map(({ month, count }, i) => (
+        <button
+          type="button"
+          key={month}
+          className={`month${i === 0 ? ' now' : ''}${count === 0 ? ' zero' : ''}`}
+          aria-pressed={chosen === month}
+          aria-label={`${monthName(month)}, ${count === 0 ? 'intet' : count === 1 ? 'én vare' : `${count} varer`} udløber`}
+          onClick={() => onChoose(chosen === month ? null : month)}
+        >
+          <span className="mn">{MONTH_SHORT[Number(month.slice(5, 7)) - 1]}</span>
+          <span className="n">{count}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

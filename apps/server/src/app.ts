@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { ConsumeBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
+import { ConsumeBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
 import { ZodError, type ZodType } from 'zod';
 import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
@@ -212,7 +212,9 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     item: consumeItem(db, user(req).id, req.params.id, parse(ConsumeBody, req.body).count),
   }));
 
-  app.post<{ Params: { id: string } }>('/api/items/:id/discard', async (req) => ({ item: discardItem(db, user(req).id, req.params.id) }));
+  app.post<{ Params: { id: string } }>('/api/items/:id/discard', async (req) => ({
+    item: discardItem(db, user(req).id, req.params.id, parse(DiscardBody, req.body ?? {}).count),
+  }));
 
   app.post<{ Params: { id: string } }>('/api/items/:id/duplicate', async (req, reply) =>
     reply.status(201).send({ item: duplicateItem(db, user(req).id, req.params.id) }),

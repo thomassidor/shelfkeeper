@@ -57,7 +57,8 @@ export const api = {
   create: (input: ItemCreate) => call<{ item: Item }>('POST', '/api/items', input),
   update: (id: string, patch: ItemPatch) => call<{ item: Item }>('PATCH', `/api/items/${encodeURIComponent(id)}`, patch),
   consume: (id: string, count = 1) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/consume`, { count }),
-  discard: (id: string) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/discard`, {}),
+  /** Without a count the whole batch. */
+  discard: (id: string, count?: number) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/discard`, count ? { count } : {}),
   duplicate: (id: string) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/duplicate`, {}),
   settings: () => call<{ settings: Settings }>('GET', '/api/settings'),
   saveSettings: (patch: Partial<Settings>) => call<{ settings: Settings }>('PATCH', '/api/settings', patch),

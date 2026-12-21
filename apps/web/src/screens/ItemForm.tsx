@@ -1,4 +1,5 @@
-// Adding a batch by hand, and the detail page of one: every field, and the actions on it.
+// Adding a batch by hand, and editing one ("Rediger" on a product's page): every field, and the
+// actions on the whole batch.
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   CATEGORIES,
@@ -151,7 +152,7 @@ export function ItemForm({ id }: { id?: string }) {
         toast(r.item.status === 'consumed' ? 'Sidste er brugt' : 'Én er brugt');
       } else {
         await api.discard(item.id);
-        toast(`${item.name}: kasseret`);
+        toast(`${item.name}: partiet er kasseret`);
         go(href.overview);
       }
     } catch (err) {
@@ -301,7 +302,7 @@ export function ItemForm({ id }: { id?: string }) {
             Tilføj én mere (billede af datoen)
           </button>
           <button type="button" className="danger" onClick={() => act('discard')}>
-            Kasseret
+            Kassér hele partiet
           </button>
         </div>
       )}

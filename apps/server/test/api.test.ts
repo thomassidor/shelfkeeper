@@ -147,7 +147,7 @@ describe('items', () => {
     db.$client.prepare('UPDATE items SET needs_review = 1 WHERE id = ?').run(flagged.id);
 
     const { body } = await req('GET', '/api/overview');
-    const names = Object.fromEntries(body.sections.map((s: { key: string; items: { name: string }[] }) => [s.key, s.items.map((i) => i.name)]));
+    const names = Object.fromEntries(body.sections.map((s: { key: string; products: { name: string }[] }) => [s.key, s.products.map((p) => p.name)]));
     expect(names).toEqual({ review: ['Vand'], expired: ['Rugbrød'], soon: ['Mælk'], six_months: ['Pasta'], rest: ['Bønner', 'Salt'] });
     expect(body.sections.map((s: { title: string }) => s.title)).toEqual(['Skal tjekkes', 'Udløbet', 'Brug snart', 'Inden for 6 måneder', 'Resten']);
     expect(salt.expiry_date).toBeNull();
@@ -162,6 +162,34 @@ describe('items', () => {
     expect((await req('GET', '/api/items')).body.items).toHaveLength(0);
     const undone = (await req('PATCH', `/api/items/${item.id}`, { quantity: 1, status: 'active' })).body.item;
     expect(undone).toMatchObject({ quantity: 1, status: 'active', closed_at: null });
+  });
+
+  it('groups batches of one product, oldest first, in the section of the oldest', async () => {
+    const newer = (await add({ name: 'Hvide bønner', quantity: 1, expiry_date: '2027-03-02' })).body.item;
+    const older = (await add({ name: 'hvide bønner ', quantity: 3, expiry_date: '2027-01-14' })).body.item;
+    await add({ name: 'Majs', barcode: '5701', expiry_date: '2028-01-01' });
+    await add({ name: 'Majs, søde', barcode: '5701', expiry_date: '2027-12-01' });
+    const flagged = (await add({ name: 'Hvide bønner', expiry_date: '2027-08-01' })).body.item;
+    db.$client.prepare('UPDATE items SET needs_review = 1 WHERE id = ?').run(flagged.id);
+
+    const { body } = await req('GET', '/api/overview');
+    const at = (key: string) => body.sections.find((s: { key: string }) => s.key === key).products;
+    const beans = at('soon')[0];
+    expect(beans).toMatchObject({ key: 'n:hvide bønner', quantity: 4 });
+    expect(beans.batches.map((b: { id: string }) => b.id)).toEqual([older.id, newer.id]);
+    expect(at('review').map((p: { batches: { id: string }[] }) => p.batches[0]!.id)).toEqual([flagged.id]);
+    expect(at('rest').map((p: { key: string; batches: unknown[] }) => [p.key, p.batches.length])).toEqual([['b:5701', 2]]);
+  });
+
+  it('discards one unit at a time, or the whole batch', async () => {
+    const item = (await add({ name: 'Kokosmælk', quantity: 2, expiry_date: '2027-01-01' })).body.item;
+    expect((await req('POST', `/api/items/${item.id}/discard`, { count: 1 })).body.item).toMatchObject({ quantity: 1, status: 'active' });
+    expect((await req('POST', `/api/items/${item.id}/discard`, { count: 1 })).body.item).toMatchObject({ quantity: 0, status: 'discarded' });
+    const other = (await add({ name: 'Ris', quantity: 3, expiry_date: '2027-01-01' })).body.item;
+    expect((await req('POST', `/api/items/${other.id}/discard`)).body.item).toMatchObject({ quantity: 0, status: 'discarded' });
+    expect((await req('POST', `/api/items/${other.id}/discard`, { count: 0 })).status).toBe(400);
+    const log = db.$client.prepare("SELECT detail FROM audit_log WHERE action = 'item.discard' ORDER BY id").all() as { detail: string }[];
+    expect(log.map((l) => JSON.parse(l.detail))).toEqual([{ count: 1, from: 2, to: 1 }, { count: 1, from: 1, to: 0 }, { quantity: 3 }]);
   });
 
   it('discards, duplicates, edits and searches', async () => {
@@ -185,7 +213,7 @@ describe('items', () => {
     expect(s).toMatchObject({ use_by_soon_days: 7, best_before_soon_days: 60, default_location: 'kælder' });
     expect((await add({ name: 'Øl', date_type: 'use_by', expiry_date: '2026-12-27' })).body.item.location).toBe('kælder');
     const { body } = await req('GET', '/api/overview');
-    expect(body.sections.find((x: { key: string }) => x.key === 'soon').items).toHaveLength(1);
+    expect(body.sections.find((x: { key: string }) => x.key === 'soon').products).toHaveLength(1);
   });
 });
 

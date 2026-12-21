@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Overview as OverviewData, Settings } from '@shelfkeeper/shared/web';
+import { monthOf, type Overview as OverviewData, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { ErrorBox, ItemCard, SettingsLink } from '../components.tsx';
+import { ErrorBox, ProductRow, SettingsLink, MonthStrip, monthName } from '../components.tsx';
 import { href } from '../router.ts';
 
 export function Overview() {
@@ -24,7 +24,7 @@ export function Overview() {
   useEffect(load, [load, version]);
 
   // While something is being read: ask again every 2 s, for at most 60 s after the last upload.
-  const reading = data?.sections.some((s) => s.items.some((i) => i.capture_status === 'reading')) ?? false;
+  const reading = data?.sections.some((s) => s.products.some((p) => p.batches[0]!.capture_status === 'reading')) ?? false;
   useEffect(() => {
     if (!reading) return;
     const started = Date.now();
@@ -35,7 +35,11 @@ export function Overview() {
     return () => window.clearInterval(timer);
   }, [reading, version, load]);
 
-  const total = data?.sections.reduce((n, s) => n + s.items.length, 0) ?? 0;
+  const total = data?.sections.reduce((n, s) => n + s.products.length, 0) ?? 0;
+  // The month strip counts every batch with a date, those still to check too.
+  const batches = data?.sections.flatMap((s) => s.products.flatMap((p) => p.batches)) ?? [];
+  const [month, setMonth] = useState<string | null>(null);
+  const onMonth = (p: Product) => !month || p.batches.some((b) => monthOf(b) === month);
 
   return (
     <>
@@ -44,8 +48,20 @@ export function Overview() {
         <SettingsLink />
       </header>
       {error && <ErrorBox error={error} retry={load} />}
+      {data && <MonthStrip batches={batches} today={data.today} chosen={month} onChoose={setMonth} />}
+      {month && (
+        <p className="month-filter">
+          <span>Udløber i {monthName(month)}</span>
+          <button type="button" className="link" onClick={() => setMonth(null)}>
+            Vis alle
+          </button>
+        </p>
+      )}
       {data && total === 0 && (
         <div className="empty">
+          <span className="big" aria-hidden="true">
+            0
+          </span>
           <p>Der er ingen varer endnu. Tryk på + og tag et billede af en vare.</p>
           <button type="button" className="primary" onClick={() => start()}>
             Tag billede af den første
@@ -53,23 +69,27 @@ export function Overview() {
           <a href={href.new}>Eller skriv den ind selv</a>
         </div>
       )}
-      {data?.sections
-        .filter((s) => s.items.length > 0)
-        .map((section) => (
-          <section key={section.key} className={`section section-${section.key}`}>
-            <h2>
-              {section.title} <span className="count">{section.items.length}</span>
-              {section.key === 'review' && section.items.some((i) => i.needs_review) && (
-                <a className="section-link" href={href.review}>
-                  Gennemgå
-                </a>
-              )}
-            </h2>
-            {section.items.map((item) => (
-              <ItemCard key={item.id} item={item} today={data.today} settings={settings} onChange={load} />
-            ))}
-          </section>
-        ))}
+      {data && month && !data.sections.some((s) => s.products.some(onMonth)) && <p className="hint">Intet udløber den måned.</p>}
+      <div className="bleed">
+        {data?.sections
+          .map((section) => ({ ...section, products: section.products.filter(onMonth) }))
+          .filter((s) => s.products.length > 0)
+          .map((section) => (
+            <section key={section.key}>
+              <h2 className={`band band-${section.key}`}>
+                <span>{section.title}</span>
+                {section.key === 'review' && section.products.some((p) => p.batches[0]!.needs_review) ? (
+                  <a href={href.review}>Gennemgå · {section.products.length}</a>
+                ) : (
+                  <span>{section.products.length}</span>
+                )}
+              </h2>
+              {section.products.map((product) => (
+                <ProductRow key={product.key + product.batches[0]!.id} product={product} today={data.today} settings={settings} single={section.key === 'review'} />
+              ))}
+            </section>
+          ))}
+      </div>
       {data && total > 0 && (
         <p className="manual-add">
           <a href={href.new}>Tilføj en vare uden billede</a>
