@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { hashPassword, seedUsers, upsertUser } from '../src/auth.ts';
+import { openUsers, type Users } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
 
 const today = '2026-12-21';
 let db: Db;
 let app: FastifyInstance;
+let users: Users;
 let cookie = '';
 
 async function req(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) {
@@ -16,8 +17,9 @@ async function req(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unkn
 
 beforeEach(async () => {
   db = openDb(':memory:');
-  upsertUser(db, 'Anna@Example.com', await hashPassword('hemmelig-kode'), 'Anna');
-  app = await buildApp({ db, config: { webDir: '', trustProxy: false, timeZone: 'UTC' }, today: () => today });
+  users = openUsers(db, { secret: 'test-secret-'.repeat(4), trustProxy: false });
+  await users.add({ name: 'Anna', login: 'Anna@Example.com', password: 'hemmelig-kode', role: 'admin' });
+  app = await buildApp({ db, users, config: { webDir: '', trustProxy: false, timeZone: 'UTC' }, today: () => today });
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
   cookie = String(login.headers['set-cookie']).split(';')[0]!;
 });
@@ -41,15 +43,59 @@ describe('sign-in', () => {
     expect(bad.statusCode).toBe(401);
     expect(bad.json().error.code).toBe('wrong_credentials');
   });
-  it('logout ends the session', async () => {
-    await req('POST', '/api/auth/logout');
-    expect((await req('GET', '/api/me')).status).toBe(401);
+  it('logout clears the cookie', async () => {
+    const out = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie } });
+    expect(String(out.headers['set-cookie'])).toMatch(/Max-Age=0/);
   });
-  it('seeds users from SHELFKEEPER_USERS once', async () => {
-    const hash = await hashPassword('en-anden-kode');
-    expect(seedUsers(db, `bo@example.com:${hash}`)).toBe(1);
-    expect(seedUsers(db, `bo@example.com:${hash}`)).toBe(0);
-    expect(() => seedUsers(db, 'bo@example.com:plain')).toThrow(/user:hash/);
+  it('first use: the admin signs in with a setup code and must choose a password first', async () => {
+    const setup = await users.ensureAdmin({ login: 'bo@example.com', name: 'Admin' });
+    expect(setup).toBeNull(); // Anna is an admin with a password already
+    const fresh = openDb(':memory:');
+    const freshUsers = openUsers(fresh, { secret: 'another-secret-'.repeat(3), trustProxy: false });
+    const first = await freshUsers.ensureAdmin({ login: 'bo@example.com', name: 'Admin' });
+    expect(first?.setupCode).toBeTruthy();
+    const fapp = await buildApp({ db: fresh, users: freshUsers, config: { webDir: '', trustProxy: false, timeZone: 'UTC' } });
+
+    const ok = await fapp.inject({ method: 'POST', url: '/api/auth/setup', payload: { code: first!.setupCode.toUpperCase() } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().user.mustSetPassword).toBe(true);
+    const c = String(ok.headers['set-cookie']).split(';')[0]!;
+
+    const blocked = await fapp.inject({ url: '/api/items', headers: { cookie: c } });
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().error.code).toBe('must_set_password');
+    expect((await fapp.inject({ url: '/api/me', headers: { cookie: c } })).json().user.login).toBe('bo@example.com');
+
+    const short = await fapp.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie: c }, payload: { password: 'kort' } });
+    expect(short.statusCode).toBe(400);
+    const set = await fapp.inject({ method: 'POST', url: '/api/auth/password', headers: { cookie: c }, payload: { password: 'en-lang-kode-1' } });
+    expect(set.statusCode).toBe(200);
+    expect(set.json().user.mustSetPassword).toBe(false);
+    const c2 = String(set.headers['set-cookie']).split(';')[0]!;
+    expect((await fapp.inject({ url: '/api/items', headers: { cookie: c2 } })).statusCode).toBe(200);
+    // The setup session and the code are spent.
+    expect((await fapp.inject({ url: '/api/items', headers: { cookie: c } })).statusCode).toBe(401);
+    expect((await fapp.inject({ method: 'POST', url: '/api/auth/setup', payload: { code: first!.setupCode } })).statusCode).toBe(401);
+    expect(await freshUsers.ensureAdmin({ login: 'bo@example.com' })).toBeNull();
+    await fapp.close();
+  });
+  it('the admin adds household members with a setup code; members cannot', async () => {
+    const r = await req('POST', '/api/users', { name: 'Bo', login: 'Bo@Example.com' });
+    expect(r.status).toBe(201);
+    expect(r.body.setupCode).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+    expect(r.body.user).toMatchObject({ login: 'bo@example.com', role: 'member', hasPassword: false });
+    expect((await req('POST', '/api/users', { name: 'Bo igen', login: 'bo@example.com' })).status).toBe(409);
+    const list = (await req('GET', '/api/users')).body.users;
+    expect(list.map((u: { login: string }) => u.login)).toEqual(['anna@example.com', 'bo@example.com']);
+    expect(JSON.stringify(list)).not.toMatch(/hash|secret/i);
+    const again = await req('POST', `/api/users/${r.body.user.id}/setup-code`);
+    expect(again.body.setupCode).not.toBe(r.body.setupCode);
+
+    await users.setPassword(r.body.user.id, 'bos-egen-kode');
+    const bo = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'bo@example.com', password: 'bos-egen-kode' } });
+    cookie = String(bo.headers['set-cookie']).split(';')[0]!;
+    expect((await req('GET', '/api/users')).status).toBe(403);
+    expect((await req('GET', '/api/items')).status).toBe(200);
   });
 });
 
@@ -135,7 +181,7 @@ describe('requests from elsewhere and the web app', () => {
     mkdirSync(join(dir, 'assets'));
     writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Shelfkeeper</title>');
     writeFileSync(join(dir, 'assets', 'a.js'), 'console.log(1)');
-    const web = await buildApp({ db, config: { webDir: dir, trustProxy: false, timeZone: 'UTC' } });
+    const web = await buildApp({ db, users, config: { webDir: dir, trustProxy: false, timeZone: 'UTC' } });
     expect((await web.inject('/')).body).toContain('Shelfkeeper');
     expect((await web.inject('/lager')).body).toContain('Shelfkeeper');
     const js = await web.inject('/assets/a.js');

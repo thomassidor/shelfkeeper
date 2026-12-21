@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LOCATIONS, LOCATION_LABELS, type Settings } from '@shelfkeeper/shared/web';
 import { api, type User } from '../api.ts';
 import { ErrorBox } from '../components.tsx';
+import { Household } from './Household.tsx';
 import { useToast } from '../toast.tsx';
 
 export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () => void }) {
@@ -77,9 +78,10 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
           <p className="hint">Notifikationer, eksport og installationsguide kommer i en senere version.</p>
         </form>
       )}
+      {user.role === 'admin' && <Household me={user} />}
       <div className="account">
         <p>
-          Logget ind som <strong>{user.name || user.email}</strong>
+          Logget ind som <strong>{user.login}</strong>
         </p>
         <button type="button" onClick={logout}>
           Log ud

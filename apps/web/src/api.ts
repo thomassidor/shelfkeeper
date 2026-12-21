@@ -1,5 +1,5 @@
 // The server's JSON API. Errors arrive as { error: { code, message } } with a Danish message.
-import type { Item, ItemCreate, ItemPatch, Overview, Settings } from '@shelfkeeper/shared/web';
+import type { Item, ItemCreate, ItemPatch, Overview, PublicUser, Settings } from '@shelfkeeper/shared/web';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -28,21 +28,27 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && path !== '/api/auth/login') onUnauthorized.current();
+    if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized.current();
     throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? `Fejl ${res.status}`);
   }
   return data as T;
 }
 
-export interface User {
-  id: string;
-  email: string;
-  name: string | null;
+export type User = PublicUser;
+interface WithCode {
+  user: User;
+  setupCode: string;
+  expiresAt: string;
 }
 
 export const api = {
   me: () => call<{ user: User }>('GET', '/api/me'),
   login: (email: string, password: string) => call<{ user: User }>('POST', '/api/auth/login', { email, password }),
+  setup: (code: string) => call<{ user: User }>('POST', '/api/auth/setup', { code }),
+  setPassword: (password: string) => call<{ user: User }>('POST', '/api/auth/password', { password }),
+  users: () => call<{ users: User[] }>('GET', '/api/users'),
+  addUser: (name: string, login: string) => call<WithCode>('POST', '/api/users', { name, login }),
+  newSetupCode: (id: number) => call<WithCode>('POST', `/api/users/${id}/setup-code`, {}),
   logout: () => call<{ ok: true }>('POST', '/api/auth/logout'),
   overview: () => call<Overview>('GET', '/api/overview'),
   items: (query: Record<string, string> = {}) =>

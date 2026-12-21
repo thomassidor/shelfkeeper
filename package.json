@@ -18,8 +18,7 @@
     "typecheck": "tsc -b",
     "check": "npm run typecheck && npm test",
     "db:generate": "npm run db:generate -w @shelfkeeper/server --",
-    "user:create": "npm run user:create -w @shelfkeeper/server --",
-    "user:hash": "npm run user:hash -w @shelfkeeper/server"
+    "user:setup-code": "npm run user:setup-code -w @shelfkeeper/server --"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

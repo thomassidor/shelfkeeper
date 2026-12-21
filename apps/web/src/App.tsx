@@ -3,6 +3,7 @@ import { api, onUnauthorized, type User } from './api.ts';
 import { href, useRoute } from './router.ts';
 import { Inventory } from './screens/Inventory.tsx';
 import { ItemForm } from './screens/ItemForm.tsx';
+import { ChoosePassword } from './screens/ChoosePassword.tsx';
 import { Login } from './screens/Login.tsx';
 import { Overview } from './screens/Overview.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
@@ -21,6 +22,7 @@ export function App() {
 
   if (user === undefined) return <div className="splash" aria-busy="true" />;
   if (user === null) return <Login onLogin={setUser} />;
+  if (user.mustSetPassword) return <ChoosePassword user={user} onDone={setUser} onCancel={() => setUser(null)} />;
 
   return (
     <>

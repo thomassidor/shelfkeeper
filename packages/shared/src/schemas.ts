@@ -89,6 +89,31 @@ export const LoginBody = z.object({
   password: z.string().min(1, 'Skriv din adgangskode').max(500),
 });
 
+export const SetupCodeBody = z.object({ code: z.string().trim().min(4, 'Skriv engangskoden').max(64) });
+
+export const PasswordBody = z.object({
+  password: z.string().min(10, 'Adgangskoden skal være mindst 10 tegn').max(500),
+});
+
+export const UserCreate = z.object({
+  name: z.string().trim().min(1, 'Skriv et navn').max(80),
+  login: z.string().trim().toLowerCase().email('Skriv en gyldig e-mailadresse').max(100),
+  role: z.enum(['member', 'admin']).default('member'),
+});
+
+/** A user as the API shows them (no secrets). */
+export interface PublicUser {
+  id: number;
+  name: string;
+  login: string | null;
+  role: string;
+  hasPassword: boolean;
+  hasSetupCode: boolean;
+  setupExpiresAt: string | null;
+  mustSetPassword: boolean;
+  disabled: boolean;
+}
+
 export const Item = z.object({
   id: z.string(),
   name: z.string(),
@@ -106,7 +131,7 @@ export const Item = z.object({
   needs_review: z.boolean(),
   review_reason: z.string().nullable(),
   ai_confidence: z.number().nullable(),
-  created_by: z.string().nullable(),
+  created_by: z.number().int().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
   closed_at: z.string().nullable(),
