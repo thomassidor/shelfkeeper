@@ -1,7 +1,7 @@
 // Batches in the store: one row per product with the same date. Every change is written to
 // audit_log with the user who made it.
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import {
   byPhotoKind,
   compareByExpiry,
@@ -24,7 +24,7 @@ import {
 import type { z } from 'zod';
 import type { Db } from './db/index.ts';
 import { auditLog, items, photos } from './db/schema.ts';
-import { notFound } from './errors.ts';
+import { ApiFailure, notFound } from './errors.ts';
 import { rememberProduct } from './products.ts';
 
 type Row = typeof items.$inferSelect;
@@ -53,11 +53,14 @@ export function listItems(db: Db, query: z.infer<typeof ItemQuery>): Item[] {
   const where: SQL[] = [eq(items.status, query.status ?? 'active')];
   if (query.category) where.push(eq(items.category, query.category));
   if (query.location) where.push(eq(items.location, query.location));
+  let rows = db.select().from(items).where(and(...where)).all();
+  // Matched here, not with SQL LIKE: SQLite folds the case of A-Z only, not of æ, ø and å.
   if (query.q) {
-    const pattern = `%${query.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-    where.push(or(like(items.name, pattern), like(items.brand, pattern), eq(items.barcode, query.q))!);
+    const q = query.q.toLocaleLowerCase('da');
+    const has = (s: string | null) => !!s && s.toLocaleLowerCase('da').includes(q);
+    rows = rows.filter((r) => has(r.name) || has(r.brand) || r.barcode === query.q);
   }
-  return withPhotos(db, db.select().from(items).where(and(...where)).all()).sort(compareByExpiry);
+  return withPhotos(db, rows).sort(compareByExpiry);
 }
 
 export function getItem(db: Db, id: string): Item {
@@ -104,7 +107,11 @@ export function updateItem(db: Db, userId: number, id: string, patch: z.output<t
     next.expiry_date = date ? normalizeExpiry(date, precision) : null;
     next.date_precision = date ? (precision ?? 'day') : null;
   }
-  if (patch.needs_review === false) next.review_reason = null;
+  // Approved by a person: a failed reading no longer keeps it out of the products and notifications.
+  if (patch.needs_review === false) {
+    next.review_reason = null;
+    if (before.capture_status === 'failed') next.capture_status = null;
+  }
   if (patch.status) next.closed_at = patch.status === 'active' ? null : new Date().toISOString();
   db.update(items).set(next).where(eq(items.id, id)).run();
   const after = getItem(db, id);
@@ -142,10 +149,12 @@ export function discardItem(db: Db, userId: number, id: string, count?: number):
 
 /** A new batch with the same product and date ("Kopiér parti"). */
 export function duplicateItem(db: Db, userId: number, id: string): Item {
-  const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, ...rest } = getItem(db, id);
+  const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, photos: _p, ...rest } = getItem(db, id);
+  if (rest.capture_status === 'reading') throw new ApiFailure(409, 'still_reading', 'Varen bliver stadig aflæst. Prøv igen om lidt.');
   const newId = randomUUID();
+  // The copy has no photos of its own, so no reading state either.
   db.insert(items)
-    .values({ ...rest, id: newId, status: 'active', quantity: Math.max(1, rest.quantity), created_by: userId })
+    .values({ ...rest, id: newId, status: 'active', quantity: Math.max(1, rest.quantity), capture_status: null, created_by: userId })
     .run();
   audit(db, userId, 'item.duplicate', newId, { from: id });
   return getItem(db, newId);

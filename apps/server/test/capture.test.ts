@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -210,6 +210,41 @@ describe('when reading goes wrong', () => {
     expect(status).toBe('failed');
     expect(item).toMatchObject({ needs_review: true, review_reason: 'Aflæsning fejlede', name: 'Ukendt vare' });
     expect(db.$client.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'capture.failed'").get()).toEqual({ n: 1 });
+  });
+
+  it('a photo that cannot be read fails the reading instead of leaving it "reading"', async () => {
+    await setup(scripted([reading()]).llm);
+    const again = new CaptureReader({ db, dataDir, llm: scripted([reading()]).llm, today: () => today, openFoodFacts: false });
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    db.$client.prepare("UPDATE items SET capture_status = 'reading'").run();
+    rmSync(join(dataDir, 'photos'), { recursive: true, force: true });
+    again.resume();
+    await again.whenIdle();
+    const item = (await app.inject({ url: `/api/items/${itemId}`, headers: { cookie } })).json().item;
+    expect(item).toMatchObject({ capture_status: 'failed', needs_review: true, review_reason: 'Aflæsning fejlede' });
+  });
+
+  it('approving a failed reading makes it a batch like any other; a copy of it has no reading state', async () => {
+    await setup(null);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    const copyWhileFailed = (await app.inject({ method: 'POST', url: `/api/items/${itemId}/duplicate`, headers: { cookie } })).json().item;
+    expect(copyWhileFailed).toMatchObject({ capture_status: null, needs_review: true, photos: [] });
+    const approved = (
+      await app.inject({ method: 'PATCH', url: `/api/items/${itemId}`, headers: { cookie }, payload: { name: 'Majs', expiry_date: '2028-01-01', needs_review: false } })
+    ).json().item;
+    expect(approved).toMatchObject({ capture_status: null, needs_review: false, review_reason: null });
+  });
+
+  it('a batch still being read cannot be copied', async () => {
+    await setup(null);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    db.$client.prepare("UPDATE items SET capture_status = 'reading'").run();
+    const r = await app.inject({ method: 'POST', url: `/api/items/${itemId}/duplicate`, headers: { cookie } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error.code).toBe('still_reading');
   });
 
   it('without an API key the photos are kept for a person to fill in', async () => {

@@ -27,8 +27,9 @@ export function ReviewQueue() {
   }, [item?.id]);
 
   if (error) return <ErrorBox error={error} retry={load} />;
-  if (!queue || !draft) {
-    if (queue && queue.length === 0) {
+  // The empty queue first: after the last batch, the draft is still that batch's.
+  if (!queue || !item || !draft) {
+    if (queue && !item) {
       return (
         <>
           <header className="top">
@@ -45,7 +46,7 @@ export function ReviewQueue() {
     }
     return <div className="splash" aria-busy="true" />;
   }
-  const current = item!;
+  const current = item;
 
   async function approve() {
     if (draft!.date_type !== 'none' && !draft!.expiry_date) {
@@ -122,8 +123,12 @@ export function ReviewQueue() {
           type="button"
           className="danger"
           onClick={async () => {
-            await api.discard(current.id).catch(() => {});
-            setQueue(queue.slice(1));
+            try {
+              await api.discard(current.id);
+              setQueue(queue.slice(1));
+            } catch (e) {
+              toast((e as Error).message);
+            }
           }}
         >
           Kasseret

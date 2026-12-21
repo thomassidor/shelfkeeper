@@ -60,6 +60,7 @@ describe('dailyNotice', () => {
 
   it('one new batch is named in the title', () => {
     expect(dailyNotice([beans], {}, today, settings).message?.title).toBe('Brug snart: Bønner');
+    expect(dailyNotice([old], {}, today, settings).message?.title).toBe('Overskredet bedst før: Kiks');
   });
 
   it('leaves out batches being read, to check, or closed', () => {
@@ -81,6 +82,10 @@ describe('weeklyMessage', () => {
     expect(m.title).toBe('Ugens overblik');
     expect(m.body).toBe('7 varer på lager · 1 udløber inden for en måned · 1 skal tjekkes · beredskab 11 % (vand til 0,5 døgn)');
     expect(m.url).toBe('/#/beredskab');
+    const past = [batch({ expiry_date: '2026-12-01' }), batch({ date_type: 'use_by', expiry_date: '2026-12-20' }), batch({ expiry_date: '2027-01-10' })];
+    expect(weeklyMessage(past, preparednessReport(past, family, today), today, settings).body).toMatch(
+      /^3 varer på lager · 1 over sidste anvendelsesdato · 1 over bedst før · 1 udløber inden for en måned/,
+    );
     const none = weeklyMessage([], preparednessReport([], { ...family, adults: 0 }, today), today, settings);
     expect(none.body).toBe('0 varer på lager · intet udløber den næste måned');
   });

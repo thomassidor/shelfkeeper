@@ -29,6 +29,13 @@
       "when": 1797857049256,
       "tag": "0003_push_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797872586891,
+      "tag": "0004_clear-approved-failed-reads",
+      "breakpoints": true
     }
   ]
 }

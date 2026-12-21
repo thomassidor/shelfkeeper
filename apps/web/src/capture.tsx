@@ -16,7 +16,7 @@ import { useToast } from './toast.tsx';
 const MAX_DATES = 10;
 const INTRO_SEEN = 'shelfkeeper.capture-intro';
 
-/** The server couldn't be reached: worth trying again later, unlike a refusal. */
+/** No network, or an answer that may pass (a server error, signed out): worth trying again later, unlike a refusal. */
 class NoNetwork extends Error {}
 
 interface Upload {
@@ -43,8 +43,8 @@ async function upload(u: Upload): Promise<string[]> {
     throw new NoNetwork('Ingen forbindelse');
   }
   const body = await res.json().catch(() => null);
-  // a proxy without the server behind it is no answer either
-  if (res.status === 502 || res.status === 503 || res.status === 504) throw new NoNetwork('Serveren svarer ikke');
+  // a proxy without the server behind it, or a server error that may pass: try again later
+  if (res.status >= 500 || res.status === 408 || res.status === 429) throw new NoNetwork(body?.error?.message ?? 'Serveren svarer ikke');
   // signed out meanwhile: keep it until someone signs in again
   if (res.status === 401) throw new NoNetwork('Ikke logget ind');
   if (!res.ok) throw new Error(body?.error?.message ?? `Fejl ${res.status}`);
@@ -163,7 +163,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
           try {
             await queue.add({ front: u.front, barcode: u.barcode, dates: u.dates, quantities: u.quantities, location: u.location, like: u.like });
             setPending((n) => n + 1);
-            toast('Ingen forbindelse: varen sendes, når der er net igen.');
+            toast(e.message === 'Ingen forbindelse' ? 'Ingen forbindelse: varen sendes, når der er net igen.' : `${e.message}. Varen sendes igen senere.`);
           } catch {
             toast('Ingen forbindelse, og billederne kunne ikke gemmes på telefonen.');
           }
