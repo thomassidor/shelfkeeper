@@ -95,7 +95,6 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
             </select>
           </label>
           <Notifications settings={settings} save={save} />
-          <p className="hint">Eksport og udskrift kommer i en senere version.</p>
         </form>
       )}
       {user.role === 'admin' && <Household me={user} />}

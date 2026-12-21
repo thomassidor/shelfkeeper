@@ -144,7 +144,9 @@ input, select {
   width: 100%; min-height: 48px; padding: 10px 14px;
   border: 1.5px solid var(--field-line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink);
 }
-input[type='date'], input[type='month'] { -webkit-appearance: none; appearance: none; }
+/* iOS draws these at their own width, wider than the field on a phone; min-width lets the grid shrink them. */
+input[type='date'], input[type='month'], input[type='time'] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
+input::-webkit-date-and-time-value { text-align: left; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
 label > input, label > select { font-weight: 400; color: var(--ink); }
 fieldset { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0; display: grid; gap: 10px; }

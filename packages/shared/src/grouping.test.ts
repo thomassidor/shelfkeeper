@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdown, formatDate, groupByProduct, monthOf, monthsAhead, productKey, singleProduct } from './grouping.ts';
+import { countdown, formatDate, groupByProduct, monthOf, monthsAhead, productKey, singleProduct, useFirst } from './grouping.ts';
 import type { Item } from './schemas.ts';
 
 const today = '2026-12-21';
@@ -142,5 +142,20 @@ describe('monthsAhead', () => {
     expect(monthOf(batch({ date_type: 'none', expiry_date: null }))).toBeNull();
     expect(monthOf(batch({ expiry_date: '2026-12-31', date_precision: 'year' }))).toBeNull();
     expect(monthOf(batch({ expiry_date: '2027-01-15' }))).toBe('2027-01');
+  });
+});
+
+describe('useFirst', () => {
+  const product = (dates: (string | null)[]) => groupByProduct(dates.map((d) => batch({ expiry_date: d, name: 'Kikærter' })))[0]!;
+  it('marks every batch with the oldest date', () => {
+    const p = product(['2027-06-01', '2027-03-01', '2027-03-01', '2028-01-01']);
+    expect(useFirst(p).map((b) => b.expiry_date)).toEqual(['2027-03-01', '2027-03-01']);
+  });
+  it('marks only the oldest when it is alone', () => {
+    expect(useFirst(product(['2027-06-01', '2027-03-01'])).map((b) => b.expiry_date)).toEqual(['2027-03-01']);
+  });
+  it('marks none when every batch has the same date, or there is one', () => {
+    expect(useFirst(product(['2027-03-01', '2027-03-01']))).toEqual([]);
+    expect(useFirst(product(['2027-03-01']))).toEqual([]);
   });
 });

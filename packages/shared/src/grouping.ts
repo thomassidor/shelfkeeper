@@ -23,6 +23,17 @@ export function groupByProduct(items: Item[]): Product[] {
   return products.sort((a, b) => compareByExpiry(a.batches[0]!, b.batches[0]!));
 }
 
+/**
+ * The batches to use first: every one with the oldest date, since cans with the same date are as
+ * good as each other. None when all of them share it (there is no "first" then), or there is one.
+ */
+export function useFirst(product: Product): Item[] {
+  const oldest = product.batches[0];
+  if (!oldest || product.batches.length < 2) return [];
+  const tied = product.batches.filter((b) => b.expiry_date === oldest.expiry_date && b.date_type === oldest.date_type);
+  return tied.length === product.batches.length ? [] : tied;
+}
+
 /** One batch on its own, as a product (a batch that still needs a person to check it). */
 export function singleProduct(item: Item): Product {
   return toProduct(productKey(item), [item]);

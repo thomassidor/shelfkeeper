@@ -2,7 +2,7 @@
 // one batch the app first says which one to take (its date, large, and its photo), so the oldest
 // really is used. "Kassér én" always asks which: you throw out a particular one.
 import { useCallback, useEffect, useState } from 'react';
-import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
+import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
 import { ErrorBox, toneOf } from '../components.tsx';
@@ -96,6 +96,9 @@ export function ProductScreen({ productKey }: { productKey: string }) {
   const tone = toneOf(oldest, today, settings);
   const expired = settings && expiryState(oldest, today, settings) === 'expired';
   const several = product.batches.length > 1;
+  const first = useFirst(product);
+  // Several batches with the oldest date: any of them will do.
+  const firstCount = first.length > 1 ? first.reduce((n, b) => n + b.quantity, 0) : oldest.quantity;
 
   return (
     <>
@@ -151,7 +154,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
           <span>Partier, ældste først</span>
           <span>{product.batches.length}</span>
         </h2>
-        {product.batches.map((b, i) => {
+        {product.batches.map((b) => {
           const photo = datePhoto(b);
           return (
             <div className="batch" key={b.id}>
@@ -163,7 +166,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
                 <p className="meta">
                   {b.quantity} stk · {LOCATION_LABELS[b.location]}
                 </p>
-                {i === 0 && several && <span className="first">Brug først</span>}
+                {first.includes(b) && <span className="first">Brug først</span>}
               </div>
               <a className="link button" href={href.item(b.id)}>
                 Rediger
@@ -188,7 +191,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
                 )}
                 <p>
                   Find den med datoen <strong>{stampOf(oldest)}</strong>. Den skal bruges først – der er{' '}
-                  {oldest.quantity === 1 ? 'én' : oldest.quantity} af den.
+                  {firstCount === 1 ? 'én' : firstCount} af den.
                 </p>
                 <button type="button" className="primary" onClick={() => take(oldest, 'consume')}>
                   Brugt den med {stampOf(oldest)}
