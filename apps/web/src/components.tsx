@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   CATEGORY_LABELS,
   countdown,
   expiredNote,
   expiryState,
   monthsAhead,
+  PHOTO_KIND_LABELS,
   type Item,
   type Product,
   type Settings,
@@ -159,5 +161,67 @@ export function Logo() {
       <rect x="20" y="30" width="8" height="12" rx="2" fill="#f6f5f1" />
       <rect x="32" y="28" width="12" height="14" rx="2" fill="#e0794f" />
     </svg>
+  );
+}
+
+/**
+ * The photo to check a read date against, right where the date is entered: the date photo first,
+ * the others a tap away, and a tap on the photo shows it at full size to pan around (and pinch).
+ */
+export function DatePhoto({ photos, raw }: { photos: Item['photos']; raw: string | null }) {
+  const start = Math.max(0, photos.findIndex((p) => p.kind === 'date'));
+  const [shown, setShown] = useState(start);
+  const [zoom, setZoom] = useState(false);
+  const ids = photos.map((p) => p.id).join();
+  useEffect(() => setShown(start), [ids]);
+  const photo = photos[shown] ?? photos[0];
+  if (!photo) return null;
+  const src = `/photos/${photo.id}`;
+  return (
+    <figure className="date-photo">
+      <button type="button" className="date-photo-open" aria-label={`Se billedet af ${PHOTO_KIND_LABELS[photo.kind].toLowerCase()} stort`} onClick={() => setZoom(true)}>
+        <img src={src} alt="" />
+      </button>
+      <figcaption className="hint">
+        {raw ? <>Aflæst: “{raw}”</> : 'Ingen dato aflæst'} · tryk på billedet for at se det stort
+      </figcaption>
+      {photos.length > 1 && (
+        <div className="segmented small" role="radiogroup" aria-label="Billede">
+          {photos.map((p, i) => (
+            <button type="button" key={p.id} role="radio" aria-checked={i === shown} onClick={() => setShown(i)}>
+              {PHOTO_KIND_LABELS[p.kind]}
+            </button>
+          ))}
+        </div>
+      )}
+      {zoom && <PhotoZoom src={src} onClose={() => setZoom(false)} />}
+    </figure>
+  );
+}
+
+/** A photo at its own size over everything, to pan around; starts in the middle. */
+function PhotoZoom({ src, onClose }: { src: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const center = () => {
+    const b = box.current;
+    if (b) {
+      b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2;
+      b.scrollTop = (b.scrollHeight - b.clientHeight) / 2;
+    }
+  };
+  return (
+    <div className="photo-zoom" role="dialog" aria-modal="true" aria-label="Billedet i fuld størrelse">
+      <div className="photo-zoom-scroll" ref={box}>
+        <img src={src} alt="" onLoad={center} />
+      </div>
+      <button type="button" className="photo-zoom-close" onClick={onClose}>
+        Luk
+      </button>
+    </div>
   );
 }
