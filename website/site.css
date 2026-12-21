@@ -1,0 +1,117 @@
+/* Shelfkeeper's website, in the app's own look ("Nedtælling"): Space Grotesk, ink on paper,
+   colour only where time is (the bands tomato, mustard and sage). Light or dark as the system is. */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('fonts/SpaceGrotesk-Latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f5f1, #141513);
+  --surface: light-dark(#ffffff, #1f211e);
+  --ink: light-dark(#1c1d1a, #ecebe6);
+  --muted: light-dark(#666a61, #a3a69c);
+  --line: light-dark(#e1dfd7, #30332e);
+  --link: light-dark(#2f5d3a, #8cc79b);
+  --green: #2f5d3a;
+  --expired: #e0794f;
+  --soon: #f2c14e;
+  --later: #cfe0d2;
+  --band-ink: #1c1d1a;
+  --bezel: light-dark(#1c1d1a, #3d403a);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: 'Space Grotesk', -apple-system, system-ui, sans-serif;
+  font-size: 18px; line-height: 1.55; -webkit-text-size-adjust: 100%;
+}
+a { color: var(--link); }
+h1, h2, h3 { margin: 0; letter-spacing: -.03em; line-height: 1.08; font-weight: 700; }
+h2 { font-size: clamp(30px, 4.4vw, 44px); margin-bottom: 18px; }
+h3 { font-size: 21px; letter-spacing: -.015em; margin-bottom: 6px; }
+p { margin: 0 0 14px; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 40px); }
+section.wrap, .band > .wrap { padding-top: clamp(56px, 9vw, 104px); padding-bottom: clamp(56px, 9vw, 104px); }
+.eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 12px; }
+.intro { max-width: 720px; color: var(--muted); }
+
+/* Header */
+.hero { border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 clamp(28px, 5vw, 56px); }
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 700; font-size: 22px; letter-spacing: -.02em; }
+.ghlink { color: var(--muted); text-decoration: none; font-weight: 600; }
+.ghlink:hover { color: var(--ink); }
+.hero-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(32px, 6vw, 80px); align-items: end; }
+.pitch { padding-bottom: clamp(40px, 7vw, 96px); }
+.pitch h1 { font-size: clamp(40px, 5.6vw, 64px); margin-bottom: 24px; }
+.pitch h1 span { display: block; color: var(--muted); }
+.pitch p { font-size: clamp(18px, 1.9vw, 20px); max-width: 600px; }
+.ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px !important; }
+.btn {
+  display: inline-block; padding: 12px 20px; border-radius: 14px; border: 1.5px solid var(--ink);
+  color: var(--ink); text-decoration: none; font-weight: 700;
+}
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn:hover { opacity: .85; }
+
+/* A phone, with a screenshot of the app */
+.phone {
+  margin: 0; justify-self: center; width: min(100%, 340px);
+  border: 10px solid var(--bezel); border-radius: 44px; overflow: hidden; background: var(--bezel);
+  box-shadow: 0 30px 60px -20px rgba(28, 29, 26, .35);
+}
+.phone img { display: block; width: 100%; height: auto; border-radius: 34px; }
+.hero .phone { margin-bottom: -1px; border-bottom: 0; border-radius: 44px 44px 0 0; aspect-ratio: 390 / 600; }
+.hero .phone img { border-radius: 34px 34px 0 0; }
+
+/* Three steps */
+.three { list-style: none; padding: 0; margin: 28px 0 32px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.three li { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+.three li p { color: var(--muted); margin: 0; }
+.n {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; margin-bottom: 14px;
+  background: var(--ink); color: var(--bg); font-weight: 700; font-size: 22px;
+}
+
+/* Feature: text beside a phone */
+.feature { display: grid; grid-template-columns: 1.2fr 1fr; gap: clamp(32px, 6vw, 80px); align-items: center; }
+.feature.flip .txt { order: 2; }
+.feature .txt p { max-width: 560px; }
+.aside { color: var(--muted); border-left: 4px solid var(--soon); padding-left: 14px; }
+.tag { display: inline-block; padding: 1px 9px; border-radius: 6px; color: var(--band-ink); font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+.tag.expired { background: var(--expired); }
+.tag.soon { background: var(--soon); }
+.tag.later { background: var(--later); }
+
+/* Bands across the page */
+.band { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.band.ink { background: #1c1d1a; color: #ecebe6; border: 0; }
+.band.ink .eyebrow, .band.ink p { color: #c9cac2; }
+.band.ink a.btn.primary { background: #f6f5f1; color: #1c1d1a; border-color: #f6f5f1; }
+.band.ink a:not(.btn) { color: #8cc79b; }
+pre {
+  background: #2a2c27; border-radius: 14px; padding: 20px 22px; overflow-x: auto;
+  font-size: 15px; line-height: 1.6; color: #ecebe6; margin: 8px 0 22px;
+}
+
+/* Cards */
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 10px; }
+.grid article { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px 26px; }
+.grid article p { color: var(--muted); margin: 0; }
+
+/* Footer */
+.foot { padding: 36px 0 48px; color: var(--muted); font-size: 15px; }
+.foot p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+
+@media (max-width: 860px) {
+  .hero-grid, .feature { grid-template-columns: 1fr; }
+  .feature.flip .txt { order: 0; }
+  .pitch { padding-bottom: 0; }
+  .three, .grid { grid-template-columns: 1fr; }
+  .phone { width: min(100%, 300px); }
+}

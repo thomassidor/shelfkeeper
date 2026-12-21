@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shelfkeeper: photograph the pantry, see what to use first</title>
+  <meta name="description" content="A pantry app for the iPhone, without the App Store. Photograph a can, and Shelfkeeper reads the product and its best-before date, counts down the days and tells you what to use soon. It also checks your stock against the Danish authorities' advice for three days in a crisis. Self-hosted, one Docker container, open source.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="{{URL}}">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/SpaceGrotesk-Latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="/_tk/script.js" data-outbound data-downloads></script>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Shelfkeeper">
+  <meta property="og:description" content="Photograph the pantry: Shelfkeeper reads the product and the date, and counts down to what to use first. A self-hosted app for the iPhone's home screen.">
+  <meta property="og:url" content="{{URL}}">
+  <meta property="og:image" content="{{URL}}images/overview.webp">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <nav class="bar">
+        <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt=""> Shelfkeeper</a>
+        <a class="ghlink" href="https://github.com/thomassidor/shelfkeeper">GitHub</a>
+      </nav>
+      <div class="hero-grid">
+        <div class="pitch">
+          <h1>What's in the pantry, <span>and what to use first.</span></h1>
+          <p>Photograph a can. Shelfkeeper reads the product and the date on it, and every item gets a countdown: the days, or months, until its date. The ones that run out soon come first, so the food you keep in reserve gets eaten instead of thrown out.</p>
+          <p>It lives on the iPhone's home screen, without the App Store, and runs on your own server.</p>
+          <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/shelfkeeper">Get it on GitHub</a> <a class="btn" href="#run">Run it</a></p>
+        </div>
+        <figure class="phone">
+          <img src="images/overview.webp" width="780" height="1688" alt="The overview: this month and the next five on top, with how many batches run out in each, then an orange band for what has passed its date (peanut butter, 9 days over, best before: check it) and a yellow band for what to use soon: milk in 2 days, chickpeas in 8, tomato soup in 10">
+        </figure>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap steps" id="how">
+      <p class="eyebrow">Three photos, no typing</p>
+      <h2>Point the phone at it</h2>
+      <p class="intro">Tap <b>+</b> and a guided camera asks for one thing at a time, with a frame to aim at.</p>
+      <ol class="three">
+        <li><span class="n">1</span><h3>The front</h3><p>What it is: the name, the brand, the size.</p></li>
+        <li><span class="n">2</span><h3>The barcode</h3><p>Seen before? Then the product is filled in from the household's own list, and only the date is read.</p></li>
+        <li><span class="n">3</span><h3>The date</h3><p>Wherever it is printed. Several dates of the same can? Take one more photo for each, and each becomes its own batch.</p></li>
+      </ol>
+      <p class="intro">Then how many and where they stand, and on to the next one. Claude reads the photos in the background. Danish and Nordic labels are understood (<i>Bedst før</i>, <i>Mindst holdbar til</i>, <i>Bäst före</i>, dot-matrix prints), and anything it is unsure of waits for a person in the review queue with the photo shown large. A wrong date never slips through unmarked.</p>
+    </section>
+
+    <section class="band">
+      <div class="wrap feature">
+        <div class="txt">
+          <p class="eyebrow">The date first</p>
+          <h2>A countdown on every row</h2>
+          <p>The overview opens with this month and the next five, then the products in coloured bands: <span class="tag expired">expired</span> <span class="tag soon">use soon</span> <span class="tag later">within six months</span> and the rest. One row per product, however many batches you have of it. The big number is what its oldest batch has left.</p>
+          <p>Open a product and its batches are lined up oldest first. <b>Brug én</b> (use one) takes from the oldest and tells you the date to look for, so four cans of beans are eaten in order.</p>
+          <p class="aside">A best-before date is never <i>throw it out</i>: Shelfkeeper says <i>Overskredet bedst før – tjek varen</i>, past best before, check it.</p>
+        </div>
+        <figure class="phone">
+          <img src="images/product.webp" width="780" height="1688" alt="A product page for white beans in tomato sauce: 24 days to the oldest, a button to use one (the oldest), and its two batches, oldest first: best before 14 January 2027, marked use first, and August 2027" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap feature flip" id="beredskab">
+      <div class="txt">
+        <p class="eyebrow">Beredskab</p>
+        <h2>Ready for three days without shops</h2>
+        <p>The Danish authorities advise every household to keep food and water for three days. Tell Shelfkeeper who lives in the house (adults, children by birth month, pets, warm or cold meals, diet) and it works out the targets from the advice on <a href="https://kriseinformation.dk/hvad-kan-du-goere-inden-en-krise/opbyg-dit-hjemmeberedskab/">kriseinformation.dk</a>: 9 litres of water a person, and grams of grain, bread, pasta, proteins, vegetables and snacks.</p>
+        <p>Your stock is held against them, group by group: how much is covered, what is missing and what to buy, and what of it runs out within three months. Only what keeps outside the fridge and freezer counts. The rest of the advice, from a torch and an FM radio to nappies for a child under three, is a list to tick off.</p>
+      </div>
+      <figure class="phone">
+        <img src="images/preparedness.webp" width="780" height="1688" alt="Beredskab: 76 % covered for 3 days for 2 adults and 2 children. Water lasts 1.5 days; something is missing in 3 of 7 groups. Drinking water 50 %, grain and breakfast 100 %, bread 27 % with what to buy, pasta and rice 100 %, proteins 100 %, vegetables 60 %" loading="lazy">
+      </figure>
+    </section>
+
+    <section class="band">
+      <div class="wrap feature">
+        <div class="txt">
+          <p class="eyebrow">An app without the App Store</p>
+          <h2>On the home screen, offline too</h2>
+          <p>Add it from Safari with <i>Føj til hjemmeskærm</i> and it opens like any other app. Without a network it shows the last stock it saw, and photos taken offline wait on the phone until the network is back.</p>
+          <p>Notifications reach a locked iPhone: one in the morning when something has newly reached <i>Brug snart</i> or its date, and an overview on Sundays.</p>
+          <p>Everything is searchable in <b>Lager</b>, by category and by where it stands: the pantry, the fridge, the freezer, the basement.</p>
+        </div>
+        <figure class="phone">
+          <img src="images/inventory.webp" width="780" height="1688" alt="Lager, the inventory: a search field, filters for category and place, sorted by date. 18 products, 57 items, each with its countdown: peanut butter -9 days, milk 2, chickpeas 8, tomato soup 10, white beans 24, crispbread 30, salted peanuts 51" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap" id="yours">
+      <p class="eyebrow">Yours</p>
+      <h2>Your photos stay on your server</h2>
+      <div class="grid">
+        <article>
+          <h3>One container</h3>
+          <p>One Node process with SQLite serves the API and the app. Run it behind HTTPS on a small server or a computer at home.</p>
+        </article>
+        <article>
+          <h3>For the household</h3>
+          <p>No sign-up page and no password in a config file. The admin signs in once with a code from the log and adds everyone else, each with a code of their own.</p>
+        </article>
+        <article>
+          <h3>A backup every night</h3>
+          <p>The database and the photos, a folder per day, thirty days kept. The photos are hard links, so the days share them.</p>
+        </article>
+        <article>
+          <h3>Read by Claude</h3>
+          <p>With an Anthropic API key, or the Claude Code CLI on a Claude plan. Without either, nothing is lost: every photo is kept and waits for a person.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="band ink" id="run">
+      <div class="wrap">
+        <p class="eyebrow">Run it</p>
+        <h2>Up in a minute</h2>
+        <pre><code>docker run -d --name shelfkeeper -p 127.0.0.1:4323:4323 \
+  -v shelfkeeper-data:/data \
+  -e TZ=Europe/Oslo -e SHELFKEEPER_ADMIN=you@example.com \
+  ghcr.io/thomassidor/shelfkeeper:latest
+docker logs shelfkeeper   # the admin's one-time setup code</code></pre>
+        <p>Open it, tap <i>Jeg har en engangskode</i>, enter the code and choose a password. The phone needs HTTPS for the camera and the home screen, so put it behind a reverse proxy. The settings, from reading photos to push notifications, are in the README.</p>
+        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/shelfkeeper#readme">Read the README</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p><img src="mark.svg" width="22" height="22" alt=""> Shelfkeeper is open source under the <a href="https://github.com/thomassidor/shelfkeeper/blob/main/LICENSE">Apache License 2.0</a>.{{AUTHOR}}</p>
+      <p>The app speaks Danish. The pictures are a made-up pantry. Font: Space Grotesk (SIL OFL).</p>
+    </div>
+  </footer>
+</body>
+</html>
