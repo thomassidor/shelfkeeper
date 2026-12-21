@@ -1,7 +1,9 @@
 // Photographing a batch: "+" opens the camera at once, one or two photos (the item, and the date if
 // it isn't on the same photo), shrunk in the browser to ~1600 px and sent. The reading happens on
-// the server; the overview shows the card as "Aflæser …" until it's done.
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+// the server; the overview shows the card as "Aflæser …" until it's done. Without a network the
+// photos wait on the phone (queue.ts) and are sent when it is back.
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { queue } from './queue.ts';
 import { go, href } from './router.ts';
 import { useToast } from './toast.tsx';
 
@@ -24,13 +26,25 @@ export async function shrink(file: File): Promise<Blob> {
   }
 }
 
+/** The server couldn't be reached: worth trying again later, unlike a refusal. */
+class NoNetwork extends Error {}
+
 async function upload(front: Blob | null, date: Blob | null, like?: string): Promise<string> {
   const form = new FormData();
   if (front) form.append('front', front, 'front.jpg');
   if (date) form.append('date', date, 'date.jpg');
   if (like) form.append('like', like);
-  const res = await fetch('/api/captures', { method: 'POST', body: form, credentials: 'same-origin' });
+  let res: Response;
+  try {
+    res = await fetch('/api/captures', { method: 'POST', body: form, credentials: 'same-origin' });
+  } catch {
+    throw new NoNetwork('Ingen forbindelse');
+  }
   const body = await res.json().catch(() => null);
+  // a proxy without the server behind it is no answer either
+  if (res.status === 502 || res.status === 503 || res.status === 504) throw new NoNetwork('Serveren svarer ikke');
+  // signed out meanwhile: keep it until someone signs in again
+  if (res.status === 401) throw new NoNetwork('Ikke logget ind');
   if (!res.ok) throw new Error(body?.error?.message ?? `Fejl ${res.status}`);
   return body.itemId as string;
 }
@@ -40,8 +54,10 @@ interface CaptureApi {
   start: (like?: { id: string; name: string }) => void;
   /** Changes when an upload finishes, so screens can reload. */
   version: number;
+  /** Photos waiting for a network. */
+  pending: number;
 }
-const Ctx = createContext<CaptureApi>({ start: () => {}, version: 0 });
+const Ctx = createContext<CaptureApi>({ start: () => {}, version: 0, pending: 0 });
 export const useCapture = () => useContext(Ctx);
 
 type Step = { kind: 'idle' } | { kind: 'ask'; front: Blob; preview: string } | { kind: 'sending' };
@@ -51,6 +67,50 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
   const [version, setVersion] = useState(0);
+  const [pending, setPending] = useState(0);
+  const flushing = useRef(false);
+
+  /** Sends what is waiting, oldest first; stops at the first one that still can't get through. */
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      const waiting = await queue.all();
+      let sent = 0;
+      for (const p of waiting) {
+        try {
+          await upload(p.front, p.date, p.like);
+          await queue.remove(p.id);
+          sent++;
+        } catch (e) {
+          if (e instanceof NoNetwork) break;
+          // refused for good (e.g. the batch it was "one more" of is gone): drop it, say so
+          await queue.remove(p.id);
+          toast(`Et ventende billede blev afvist: ${(e as Error).message}`);
+        }
+      }
+      setPending((await queue.all()).length);
+      if (sent) {
+        toast(sent === 1 ? 'Det ventende billede er sendt' : `${sent} ventende billeder er sendt`);
+        setVersion((v) => v + 1);
+      }
+    } catch {
+      /* no IndexedDB (private mode): nothing can wait */
+    } finally {
+      flushing.current = false;
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    flush();
+    const onVisible = () => document.visibilityState === 'visible' && flush();
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [flush]);
   // What the next photo is for.
   const want = useRef<{ photo: 'front' | 'date'; front?: Blob; like?: { id: string; name: string } }>({ photo: 'front' });
 
@@ -72,7 +132,17 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       setVersion((v) => v + 1);
       if (!like) go(href.overview);
     } catch (e) {
-      toast((e as Error).message);
+      if (e instanceof NoNetwork) {
+        try {
+          await queue.add({ front, date, like: like?.id, likeName: like?.name });
+          setPending((n) => n + 1);
+          toast('Ingen forbindelse: billedet sendes, når der er net igen.');
+        } catch {
+          toast('Ingen forbindelse, og billedet kunne ikke gemmes på telefonen.');
+        }
+      } else {
+        toast((e as Error).message);
+      }
     } finally {
       setStep({ kind: 'idle' });
     }
@@ -95,7 +165,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ start, version }}>
+    <Ctx.Provider value={{ start, version, pending }}>
       {children}
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => picked(e.target.files?.[0])} />
       {step.kind === 'ask' && (

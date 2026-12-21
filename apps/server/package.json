@@ -7,10 +7,12 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node src/main.ts",
     "db:generate": "drizzle-kit generate",
-    "user:setup-code": "node --env-file-if-exists=../../.env scripts/setup-code.ts"
+    "user:setup-code": "node --env-file-if-exists=../../.env scripts/setup-code.ts",
+    "push:keys": "node scripts/vapid-keys.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11"
   },
   "dependencies": {
@@ -22,6 +24,7 @@
     "fastify": "^5.12.10",
     "keeperkit": "https://github.com/thomassidor/keeperkit/archive/refs/tags/v0.3.1.tar.gz",
     "sharp": "^0.35.6",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   }
 }

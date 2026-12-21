@@ -265,5 +265,15 @@ img.thumb { object-fit: cover; }
 .check input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--action); }
 .check span { display: grid; gap: 2px; }
 .check small { font-size: 13px; color: var(--muted); font-weight: 400; }
-.check input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.checklist .check input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 .prep-source { margin-top: 20px; }
+
+/* Offline, the install guide. */
+.offline-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+.offline-banner p { flex: 1 1 auto; }
+.offline-banner .link { min-height: 36px; color: var(--warn); text-decoration: underline; }
+.install-card { display: grid; gap: 8px; padding: 14px; margin-bottom: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.install-card h2 { font-size: 17px; font-weight: 700; }
+.install-card p { font-size: 14px; color: var(--muted); }
+.install-card .link { justify-self: start; }
+.install-steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 15px; }

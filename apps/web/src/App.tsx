@@ -11,6 +11,7 @@ import { Overview } from './screens/Overview.tsx';
 import { ProductScreen } from './screens/Product.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
 import { FamilyScreen } from './screens/Family.tsx';
+import { OfflineBanner } from './pwa.tsx';
 import { Preparedness } from './screens/Preparedness.tsx';
 
 export function App() {
@@ -33,6 +34,7 @@ export function App() {
   return (
     <>
       <main className="screen">
+        <OfflineBanner />
         {route.name === 'overview' && <Overview />}
         {route.name === 'inventory' && <Inventory />}
         {route.name === 'new' && <ItemForm key="new" />}
