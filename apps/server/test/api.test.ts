@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openUsers, type Users } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
+import { createSessions } from 'keeperkit/auth';
 
 const today = '2026-12-21';
 let db: Db;
@@ -42,6 +43,25 @@ describe('sign-in', () => {
     const bad = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'forkert' } });
     expect(bad.statusCode).toBe(401);
     expect(bad.json().error.code).toBe('wrong_credentials');
+  });
+  it('a session in use gets a fresh cookie once a day, so it lasts 90 days from the last visit', async () => {
+    expect((await req('GET', '/api/items')).res.headers['set-cookie']).toBeUndefined();
+    // Anna's session, as if it was made two days ago (88 of its 90 days left)
+    const [subject, , version] = cookie.split('=')[1]!.split('.');
+    const old = createSessions({ secret: 'test-secret-'.repeat(4), cookieName: 'sk_session' }).issue({ headers: {}, socket: {} } as never, { subject: subject!, version: Number(version), days: 88 });
+    const r = await app.inject({ url: '/api/items', headers: { cookie: old.split(';')[0]! } });
+    expect(r.statusCode).toBe(200);
+    expect(String(r.headers['set-cookie'])).toMatch(/^sk_session=.*Max-Age=7776000/);
+  });
+  it('behind the proxy, wrong tries count per visitor, whatever X-Forwarded-For they send', async () => {
+    const papp = await buildApp({ db, users, config: { webDir: '', trustProxy: true, timeZone: 'UTC', dataDir: '' }, today: () => today });
+    const login = (password: string, xff: string) =>
+      papp.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': xff }, payload: { email: 'anna@example.com', password } });
+    expect((await login('forkert', '203.0.113.5')).statusCode).toBe(401);
+    // the same visitor, with a made-up address in front of the one the proxy added
+    expect((await login('hemmelig-kode', '198.51.100.1, 203.0.113.5')).statusCode).toBe(429);
+    expect((await login('hemmelig-kode', '203.0.113.6')).statusCode).toBe(200);
+    await papp.close();
   });
   it('logout clears the cookie', async () => {
     const out = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie } });
@@ -84,7 +104,9 @@ describe('sign-in', () => {
     expect(r.status).toBe(201);
     expect(r.body.setupCode).toMatch(/^\w{4}-\w{4}-\w{4}$/);
     expect(r.body.user).toMatchObject({ login: 'bo@example.com', role: 'member', hasPassword: false });
-    expect((await req('POST', '/api/users', { name: 'Bo igen', login: 'bo@example.com' })).status).toBe(409);
+    const dup = await req('POST', '/api/users', { name: 'Bo igen', login: 'bo@example.com' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error).toEqual({ code: 'conflict', message: 'Der findes allerede en bruger med den e-mail' });
     const list = (await req('GET', '/api/users')).body.users;
     expect(list.map((u: { login: string }) => u.login)).toEqual(['anna@example.com', 'bo@example.com']);
     expect(JSON.stringify(list)).not.toMatch(/hash|secret/i);
