@@ -20,7 +20,7 @@
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
-    "keeperkit": "github:thomassidor/keeperkit#cd639ad109a1ddcd340cf2d55d6fd9cb34fe3dd1",
+    "keeperkit": "https://github.com/thomassidor/keeperkit/archive/cd639ad109a1ddcd340cf2d55d6fd9cb34fe3dd1.tar.gz",
     "zod": "^4.6.7"
   }
 }

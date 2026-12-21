@@ -1,7 +1,8 @@
 # Shelfkeeper: one Node process serving the API and the built web app. Data (SQLite, photos) lives
 # in the /data volume. The TypeScript runs from source with Node's type stripping.
 FROM node:22-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+# better-sqlite3 compiles from source when there's no prebuilt binary for this Node and platform.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
