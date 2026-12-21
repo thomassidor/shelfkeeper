@@ -36,6 +36,7 @@ function toProduct(key: string, batches: Item[]): Product {
     brand: oldest.brand,
     category: oldest.category,
     unit_size: oldest.unit_size,
+    supply_group: oldest.supply_group,
     quantity: batches.reduce((n, b) => n + b.quantity, 0),
     batches,
   };

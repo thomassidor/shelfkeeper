@@ -217,6 +217,44 @@ describe('items', () => {
   });
 });
 
+describe('preparedness', () => {
+  const add = (body: object) => req('POST', '/api/items', { category: 'konserves', date_type: 'best_before', expiry_date: '2028-01-01', ...body });
+
+  it('the family is a setting, checked whole; a bad birth month is refused in Danish', async () => {
+    expect((await req('GET', '/api/settings')).body.settings.family).toMatchObject({ adults: 0, children: [], days: 3 });
+    const family = { adults: 2, children: [{ name: 'Ida', born: '2025-06' }], pets: true, meals: 'warm', diet: 'ingen', days: 3 };
+    expect((await req('PATCH', '/api/settings', { family })).body.settings.family).toEqual(family);
+    const bad = await req('PATCH', '/api/settings', { family: { ...family, children: [{ name: 'Ida', born: '2025-13' }] } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.message).toContain('Fødselsmåned');
+  });
+
+  it('compares the stock with the targets for the family, and keeps what is ticked off', async () => {
+    await req('PATCH', '/api/settings', { family: { adults: 2, children: [{ name: '', born: '2025-06' }], pets: false, meals: 'warm', diet: 'ingen', days: 3 }, preparedness_checked: ['fm-radio'] });
+    await add({ name: 'Kildevand', category: 'vand', unit_size: '1,5 L', quantity: 6 });
+    await add({ name: 'Hakkede tomater', unit_size: '400 g', quantity: 4, supply_group: 'grøntsager' });
+    await add({ name: 'Hakket spinat', unit_size: '450 g', location: 'fryser', supply_group: 'grøntsager' });
+    await add({ name: 'Noget', category: 'andet' });
+    const { body } = await req('GET', '/api/preparedness');
+    expect(body.report.targets).toMatchObject({ persons: 3, water: 27 });
+    const g = (k: string) => body.report.groups.find((x: { group: string }) => x.group === k);
+    expect(g('vand')).toMatchObject({ target: 27, have: 9 });
+    expect(g('grøntsager')).toMatchObject({ target: 4500, have: 1600 });
+    expect(body.report.coldCount).toBe(1);
+    expect(body.report.unsorted.map((p: { name: string }) => p.name)).toEqual(['Noget']);
+    expect(body.checklist.flatMap((s: { items: { id: string }[] }) => s.items.map((i) => i.id))).toContain('diapers');
+    expect(body.checked).toEqual(['fm-radio']);
+  });
+
+  it('the group is kept with the barcode, for the next one of it', async () => {
+    const r = await add({ name: 'Bønner', barcode: '5701234567890', unit_size: '400 g', supply_group: 'proteiner' });
+    expect(r.body.item.supply_group).toBe('proteiner');
+    await req('PATCH', `/api/items/${r.body.item.id}`, { supply_group: 'grøntsager' });
+    const known = db.$client.prepare('SELECT supply_group FROM products WHERE barcode = ?').get('5701234567890') as { supply_group: string };
+    expect(known.supply_group).toBe('grøntsager');
+  });
+});
+
 describe('requests from elsewhere and the web app', () => {
   it('refuses a cross-site POST', async () => {
     const r = await app.inject({ method: 'POST', url: '/api/items', headers: { cookie, origin: 'https://evil.example', host: 'localhost' }, payload: {} });

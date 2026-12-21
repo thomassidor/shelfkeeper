@@ -24,6 +24,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
   unit_size: '400 g',
   quantity_visible: 1,
   barcode: '8005110060107',
+  supply_group: 'grøntsager',
   date_type: 'best_before',
   date_raw: 'BF 12.03.28',
   expiry_date: '2028-03-12',

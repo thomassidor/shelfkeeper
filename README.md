@@ -32,6 +32,15 @@ notifications (M3), and backups, CSV export and a print page (M4) come next.
   Both can be undone for 5 s.
 - **Lager**: every product, searchable, filtered by category and place, sorted by date or name.
 - **Partiet** ("Rediger"): every field of one batch, "Kopiér parti" and "Kassér hele partiet".
+- **Beredskab** (from Overblik): the stock against the authorities' advice for the family
+  ([kriseinformation.dk](https://kriseinformation.dk/hvad-kan-du-goere-inden-en-krise/opbyg-dit-hjemmeberedskab/)):
+  per person for 3 days, 9 L of water and grams of grain, bread, pasta, proteins, vegetables and
+  snacks. Each group shows its coverage, what is missing and what to buy. Only what keeps outside
+  the fridge and the freezer counts. Each batch has a group, which the photo reader picks and the
+  batch's page can change; products without one are sorted on the page. The rest of the advice
+  (medicine, radio, torch, cash, nappies by the children's ages, …) is a list to tick off.
+- **Familien** (in Indstillinger): adults, children by birth month, pets, warm or cold meals,
+  diet and the number of days. The targets are worked out from it.
 - **Indstillinger**: when "Brug snart" starts (3 days before a use-by date, 60 before best-before,
   by default) and where new things go.
 

@@ -128,3 +128,22 @@ export function SettingsLink() {
     </a>
   );
 }
+
+/** ‹ back: the previous screen, or `to` when the app was opened here. */
+export function BackLink({ to = href.overview }: { to?: string }) {
+  return (
+    <a
+      className="back"
+      href={to}
+      aria-label="Tilbage"
+      onClick={(e) => {
+        if (history.length > 1) {
+          e.preventDefault();
+          history.back();
+        }
+      }}
+    >
+      ‹
+    </a>
+  );
+}

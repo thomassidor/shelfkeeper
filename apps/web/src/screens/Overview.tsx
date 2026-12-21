@@ -23,6 +23,15 @@ export function Overview() {
   const { version, start } = useCapture();
   useEffect(load, [load, version]);
 
+  // The preparedness coverage, for the way to the Beredskab page; not polled with the overview.
+  const [coverage, setCoverage] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    api.preparedness().then(
+      (r) => setCoverage(r.report.configured ? r.report.coverage : null),
+      () => setCoverage(undefined),
+    );
+  }, [version]);
+
   // While something is being read: ask again every 2 s, for at most 60 s after the last upload.
   const reading = data?.sections.some((s) => s.products.some((p) => p.batches[0]!.capture_status === 'reading')) ?? false;
   useEffect(() => {
@@ -45,6 +54,9 @@ export function Overview() {
     <>
       <header className="top">
         <h1>Overblik</h1>
+        <a className="prep-chip" href={href.preparedness}>
+          Beredskab{coverage !== undefined && <b>{coverage === null ? '?' : `${Math.floor(coverage * 100)}%`}</b>}
+        </a>
         <SettingsLink />
       </header>
       {error && <ErrorBox error={error} retry={load} />}

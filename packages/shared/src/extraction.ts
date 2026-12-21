@@ -3,7 +3,7 @@
 // model; the server's reader calls it.
 import { z } from 'zod';
 import { reviewReasons, normalizeExpiry, daysBetween } from './dates.ts';
-import { CaptureExtraction, IsoDate, type Category, type DatePrecision, type DateType } from './schemas.ts';
+import { CaptureExtraction, IsoDate, SupplyGroup, type Category, type DatePrecision, type DateType } from './schemas.ts';
 
 /**
  * The JSON schema the model answers in (structured output), from the zod schema. Structured output
@@ -32,6 +32,7 @@ export interface KnownProduct {
   brand: string | null;
   category: Category;
   unit_size: string | null;
+  supply_group: SupplyGroup | null;
 }
 
 export interface ReadResult {
@@ -41,6 +42,7 @@ export interface ReadResult {
   unit_size: string | null;
   quantity: number;
   barcode: string | null;
+  supply_group: SupplyGroup | null;
   date_type: DateType;
   date_raw: string | null;
   expiry_date: string | null;
@@ -59,6 +61,7 @@ export function failedRead(reason = 'Aflæsning fejlede', known?: KnownProduct |
     unit_size: known?.unit_size ?? null,
     quantity: 1,
     barcode: known?.barcode ?? null,
+    supply_group: known?.supply_group ?? null,
     date_type: 'best_before',
     date_raw: null,
     expiry_date: null,
@@ -68,6 +71,9 @@ export function failedRead(reason = 'Aflæsning fejlede', known?: KnownProduct |
     review_reason: reason,
   };
 }
+
+// A group the model got wrong (or an answer from before groups) must not fail the whole read.
+const Answer = CaptureExtraction.extend({ supply_group: SupplyGroup.nullish().catch(null) });
 
 const EAN = /^\d{8}$|^\d{12,14}$/;
 
@@ -80,7 +86,7 @@ const twoDigitYear = (raw: string | null) => !!raw && /(^|[^\d])\d{1,2}[./\-\s]\
  * comes from the photo.
  */
 export function interpretExtraction(raw: unknown, today: string, known?: KnownProduct | null): ReadResult {
-  const parsed = CaptureExtraction.safeParse(raw);
+  const parsed = Answer.safeParse(raw);
   if (!parsed.success) return failedRead('Aflæsningen gav et ugyldigt svar', known);
   const x = parsed.data;
   const reasons: string[] = [];
@@ -118,6 +124,7 @@ export function interpretExtraction(raw: unknown, today: string, known?: KnownPr
     unit_size: product ? product.unit_size : x.unit_size?.trim() || null,
     quantity: Math.min(Math.max(1, x.quantity_visible), 99),
     barcode,
+    supply_group: product?.supply_group ?? x.supply_group ?? null,
     date_type: x.date_type,
     date_raw: x.date_raw?.slice(0, 120) ?? null,
     expiry_date: expiry,
@@ -139,6 +146,7 @@ Produkt:
 - unit_size: mængde pr. enhed som på pakken, fx "400 g", "1,5 L", ellers null.
 - quantity_visible: antal enheder i en multipak (fx 4 ved en 4-pak), ellers 1.
 - barcode: EAN-cifrene under stregkoden, kun hvis hvert ciffer kan læses sikkert, ellers null.
+- supply_group: hvad varen tæller som i et beredskabslager (myndighedernes grupper): vand (drikkevand), korn (havregryn, müsli, cornflakes), brød (knækbrød, langtidsholdbart rugbrød, skibskiks), tørvarer (pasta, ris, nudler, couscous, bulgur, quinoa, mel), proteiner (fisk og kød på dåse, boller i karry, bønner, kikærter, linser, torskerogn, peanutbutter), grøntsager (grøntsager og frugt på dåse, glas eller karton, fx hakkede tomater, majs, ærter og gulerødder), snacks (nødder, kiks, tørret frugt, chokolade, proteinbarer), smagsgivere (olie, ketchup, sojasauce, pesto, bouillon, krydderier, kokosmælk), ingen (alt andet: drikkevarer der ikke er vand, køle- og frostvarer, varer der ikke er mad).
 
 Dato:
 - date_type: best_before for "Bedst før", "Bedst før udgangen af", "Mindst holdbar til", "Best before (end)", "BBE", "BF", "Bäst före", "Best før", "Parasta ennen", "Mindestens haltbar bis", "À consommer de préférence avant". use_by for "Sidste anvendelsesdato", "Anvendes senest", "Use by", "Förbrukas senast", "Siste forbruksdag", "Viimeinen käyttöpäivä", "Zu verbrauchen bis". none hvis der ikke er nogen udløbsdato (fx salt, sukker).
@@ -155,7 +163,7 @@ notes: kort bemærkning, hvis noget er usikkert, ellers null.`;
   if (options.known) {
     const k = options.known;
     parts.push(
-      `Kendt produkt (fra stregkoden): ${k.name}${k.brand ? `, ${k.brand}` : ''}, kategori ${k.category}${k.unit_size ? `, ${k.unit_size}` : ''}. Brug disse produktdata, og læg vægten på at aflæse datoen.`,
+      `Kendt produkt (fra stregkoden): ${k.name}${k.brand ? `, ${k.brand}` : ''}, kategori ${k.category}${k.unit_size ? `, ${k.unit_size}` : ''}${k.supply_group ? `, beredskabsgruppe ${k.supply_group}` : ''}. Brug disse produktdata, og læg vægten på at aflæse datoen.`,
     );
   }
   return { system, prompt: parts.join('\n') };

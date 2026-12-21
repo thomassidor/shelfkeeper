@@ -1,5 +1,5 @@
 // The server's JSON API. Errors arrive as { error: { code, message } } with a Danish message.
-import type { Item, ItemCreate, ItemPatch, Overview, PublicUser, Settings } from '@shelfkeeper/shared/web';
+import type { ChecklistSection, Item, ItemCreate, ItemPatch, Overview, PreparednessReport, PublicUser, Settings } from '@shelfkeeper/shared/web';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -60,6 +60,7 @@ export const api = {
   /** Without a count the whole batch. */
   discard: (id: string, count?: number) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/discard`, count ? { count } : {}),
   duplicate: (id: string) => call<{ item: Item }>('POST', `/api/items/${encodeURIComponent(id)}/duplicate`, {}),
+  preparedness: () => call<{ report: PreparednessReport; checklist: ChecklistSection[]; checked: string[] }>('GET', '/api/preparedness'),
   settings: () => call<{ settings: Settings }>('GET', '/api/settings'),
   saveSettings: (patch: Partial<Settings>) => call<{ settings: Settings }>('PATCH', '/api/settings', patch),
 };

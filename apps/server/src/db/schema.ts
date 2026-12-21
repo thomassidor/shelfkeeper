@@ -2,7 +2,7 @@
 // drizzle/; the server applies pending migrations when it starts.
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { CATEGORIES, DATE_TYPES, LOCATIONS } from '@shelfkeeper/shared';
+import { CATEGORIES, DATE_TYPES, LOCATIONS, SUPPLY_GROUPS } from '@shelfkeeper/shared';
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -24,6 +24,8 @@ export const items = sqliteTable(
     date_precision: text('date_precision', { enum: ['day', 'month', 'year'] }),
     date_raw: text('date_raw'),
     barcode: text('barcode'),
+    /** What it counts towards on the Beredskab page; null: guessed from the category. */
+    supply_group: text('supply_group', { enum: SUPPLY_GROUPS }),
     status: text('status', { enum: ['active', 'consumed', 'discarded'] })
       .notNull()
       .default('active'),
@@ -56,6 +58,7 @@ export const products = sqliteTable('products', {
   brand: text('brand'),
   category: text('category', { enum: CATEGORIES }).notNull(),
   unit_size: text('unit_size'),
+  supply_group: text('supply_group', { enum: SUPPLY_GROUPS }),
   updated_at: text('updated_at').notNull().default(now),
 });
 

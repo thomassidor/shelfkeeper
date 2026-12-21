@@ -11,9 +11,9 @@ export function knownProduct(db: Db, barcode: string | null | undefined): KnownP
 }
 
 /** Called whenever a batch with a barcode is saved (read, edited or approved). */
-export function rememberProduct(db: Db, item: Pick<Item, 'barcode' | 'name' | 'brand' | 'category' | 'unit_size'>): void {
+export function rememberProduct(db: Db, item: Pick<Item, 'barcode' | 'name' | 'brand' | 'category' | 'unit_size' | 'supply_group'>): void {
   if (!item.barcode) return;
-  const values = { name: item.name, brand: item.brand, category: item.category, unit_size: item.unit_size };
+  const values = { name: item.name, brand: item.brand, category: item.category, unit_size: item.unit_size, supply_group: item.supply_group };
   db.insert(products)
     .values({ barcode: item.barcode, ...values })
     .onConflictDoUpdate({ target: products.barcode, set: { ...values, updated_at: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` } })

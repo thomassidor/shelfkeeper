@@ -8,6 +8,9 @@ import {
   DATE_TYPES,
   LOCATIONS,
   LOCATION_LABELS,
+  SUPPLY_GROUP_LABELS,
+  SUPPLY_GROUPS,
+  guessSupplyGroup,
   type DatePrecision,
   type DateType,
   type Item,
@@ -26,6 +29,8 @@ interface Draft {
   quantity: string;
   unit_size: string;
   location: Item['location'];
+  /** '': not chosen, guessed from the category. */
+  supply_group: Item['supply_group'] | '';
   date_type: DateType;
   precision: DatePrecision;
   day: string; // yyyy-mm-dd
@@ -40,6 +45,7 @@ const empty = (s?: Settings): Draft => ({
   quantity: '1',
   unit_size: '',
   location: s?.default_location ?? 'forrådskammer',
+  supply_group: '',
   date_type: 'best_before',
   precision: 'day',
   day: '',
@@ -54,12 +60,19 @@ const fromItem = (i: Item): Draft => ({
   quantity: String(i.quantity),
   unit_size: i.unit_size ?? '',
   location: i.location,
+  supply_group: i.supply_group ?? '',
   date_type: i.date_type,
   precision: i.date_precision ?? 'day',
   day: i.expiry_date ?? '',
   month: i.expiry_date?.slice(0, 7) ?? '',
   year: i.expiry_date?.slice(0, 4) ?? '',
 });
+
+/** The "not chosen" option says what the category gives. */
+function autoGroupLabel(category: Item['category']): string {
+  const g = guessSupplyGroup(category);
+  return g ? `Efter kategori (${SUPPLY_GROUP_LABELS[g].toLocaleLowerCase('da')})` : 'Ikke valgt';
+}
 
 /** The date the draft describes, before the server normalises month and year to their last day. */
 function draftDate(d: Draft): string | null {
@@ -109,6 +122,7 @@ export function ItemForm({ id }: { id?: string }) {
       quantity: Number(draft.quantity) || 1,
       unit_size: draft.unit_size || null,
       location: draft.location,
+      supply_group: draft.supply_group || null,
       date_type: draft.date_type,
       expiry_date: expiry,
       date_precision: expiry ? draft.precision : null,
@@ -238,16 +252,29 @@ export function ItemForm({ id }: { id?: string }) {
             />
           </label>
         </div>
-        <label>
-          Placering
-          <select value={draft.location} onChange={(e) => set('location', e.target.value as Draft['location'])}>
-            {LOCATIONS.map((l) => (
-              <option key={l} value={l}>
-                {LOCATION_LABELS[l]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="row">
+          <label>
+            Placering
+            <select value={draft.location} onChange={(e) => set('location', e.target.value as Draft['location'])}>
+              {LOCATIONS.map((l) => (
+                <option key={l} value={l}>
+                  {LOCATION_LABELS[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Beredskab
+            <select value={draft.supply_group ?? ''} onChange={(e) => set('supply_group', e.target.value as Draft['supply_group'])}>
+              <option value="">{autoGroupLabel(draft.category)}</option>
+              {SUPPLY_GROUPS.map((g) => (
+                <option key={g} value={g}>
+                  {SUPPLY_GROUP_LABELS[g]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         <fieldset>
           <legend>Dato</legend>

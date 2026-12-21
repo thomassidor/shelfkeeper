@@ -81,6 +81,7 @@ export function createItem(db: Db, userId: number, input: z.output<typeof ItemCr
       date_precision: expiry ? (input.date_precision ?? 'day') : null,
       date_raw: input.date_raw,
       barcode: input.barcode,
+      supply_group: input.supply_group,
       created_by: userId,
     })
     .run();
@@ -177,6 +178,7 @@ export function createCaptureItem(db: Db, userId: number, location: Item['locati
         category: like?.category ?? 'andet',
         unit_size: like?.unit_size ?? null,
         barcode: like?.barcode ?? null,
+        supply_group: like?.supply_group ?? null,
         location: like?.location ?? location,
         date_type: like?.date_type ?? 'best_before',
         capture_status: 'reading',

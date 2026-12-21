@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { LOCATIONS, LOCATION_LABELS, type Settings } from '@shelfkeeper/shared/web';
 import { api, type User } from '../api.ts';
 import { ErrorBox } from '../components.tsx';
+import { href } from '../router.ts';
 import { Household } from './Household.tsx';
 import { useToast } from '../toast.tsx';
+
+function familySummary(f: Settings['family']): string {
+  if (f.adults + f.children.length === 0) return 'Ikke sat op: bruges til beredskabet';
+  const parts = [f.adults === 1 ? '1 voksen' : `${f.adults} voksne`];
+  if (f.children.length) parts.push(f.children.length === 1 ? '1 barn' : `${f.children.length} børn`);
+  return `${parts.join(', ')} · ${f.days} døgn`;
+}
 
 export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () => void }) {
   const toast = useToast();
@@ -38,6 +46,15 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
         <h1>Indstillinger</h1>
       </header>
       {error && <ErrorBox error={error} />}
+      {settings && (
+        <a className="settings-link" href={href.family}>
+          <span>
+            <strong>Familien</strong>
+            {familySummary(settings.family)}
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
       {settings && (
         <form className="item-form" onSubmit={(e) => e.preventDefault()}>
           <fieldset>
