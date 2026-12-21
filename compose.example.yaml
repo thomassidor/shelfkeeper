@@ -1,0 +1,17 @@
+# Shelfkeeper on any Docker host. Copy to compose.yaml, fill in .env (see .env.example) and run
+# `docker compose up -d`. Put it behind HTTPS (a reverse proxy or a tunnel): the camera, the
+# service worker and push need it on the iPhone.
+services:
+  shelfkeeper:
+    image: ghcr.io/thomassidor/shelfkeeper:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4323:4323"
+    env_file: .env
+    environment:
+      SHELFKEEPER_TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp

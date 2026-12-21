@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { LOCATIONS, LOCATION_LABELS, type Settings } from '@shelfkeeper/shared/web';
+import { api, type User } from '../api.ts';
+import { ErrorBox } from '../components.tsx';
+import { useToast } from '../toast.tsx';
+
+export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const toast = useToast();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.settings().then(
+      (r) => setSettings(r.settings),
+      (e: Error) => setError(e.message),
+    );
+  }, []);
+
+  async function save(patch: Partial<Settings>) {
+    try {
+      const r = await api.saveSettings(patch);
+      setSettings(r.settings);
+      toast('Gemt');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function logout() {
+    await api.logout().catch(() => {});
+    onLogout();
+  }
+
+  return (
+    <>
+      <header className="top">
+        <h1>Indstillinger</h1>
+      </header>
+      {error && <ErrorBox error={error} />}
+      {settings && (
+        <form className="item-form" onSubmit={(e) => e.preventDefault()}>
+          <fieldset>
+            <legend>Brug snart</legend>
+            <label>
+              Dage før sidste anvendelsesdato
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={60}
+                defaultValue={settings.use_by_soon_days}
+                onBlur={(e) => Number(e.target.value) !== settings.use_by_soon_days && save({ use_by_soon_days: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              Dage før bedst før
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={730}
+                defaultValue={settings.best_before_soon_days}
+                onBlur={(e) => Number(e.target.value) !== settings.best_before_soon_days && save({ best_before_soon_days: Number(e.target.value) })}
+              />
+            </label>
+          </fieldset>
+          <label>
+            Standardplacering for nye varer
+            <select value={settings.default_location} onChange={(e) => save({ default_location: e.target.value as Settings['default_location'] })}>
+              {LOCATIONS.map((l) => (
+                <option key={l} value={l}>
+                  {LOCATION_LABELS[l]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="hint">Notifikationer, eksport og installationsguide kommer i en senere version.</p>
+        </form>
+      )}
+      <div className="account">
+        <p>
+          Logget ind som <strong>{user.name || user.email}</strong>
+        </p>
+        <button type="button" onClick={logout}>
+          Log ud
+        </button>
+      </div>
+    </>
+  );
+}
