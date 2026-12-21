@@ -9,6 +9,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
   unit_size: '400 g',
   quantity_visible: 1,
   barcode: '8005110060107',
+  supply_group: 'grøntsager',
   date_type: 'best_before',
   date_raw: 'BF 12.03.28',
   expiry_date: '2028-03-12',
@@ -71,9 +72,16 @@ describe('interpretExtraction', () => {
   });
 
   it('a known product wins over the reading; only the date comes from the photo', () => {
-    const known = { barcode: '5701234567890', name: 'Kikærter', brand: 'Coop', category: 'konserves' as const, unit_size: '400 g' };
+    const known = { barcode: '5701234567890', name: 'Kikærter', brand: 'Coop', category: 'konserves' as const, unit_size: '400 g', supply_group: 'proteiner' as const };
     const r = interpretExtraction(answer({ name: 'Bønner', brand: null, category: 'andet', barcode: null, confidence: { product: 0.2, date: 0.95 } }), today, known);
-    expect(r).toMatchObject({ name: 'Kikærter', brand: 'Coop', category: 'konserves', barcode: '5701234567890', needs_review: false });
+    expect(r).toMatchObject({ name: 'Kikærter', brand: 'Coop', category: 'konserves', supply_group: 'proteiner', barcode: '5701234567890', needs_review: false });
+  });
+
+  it('takes the supply group from the reading; a wrong or missing one is no group, not a failed read', () => {
+    expect(interpretExtraction(answer(), today)).toMatchObject({ supply_group: 'grøntsager', needs_review: false });
+    expect(interpretExtraction(answer({ supply_group: 'konserves' }), today)).toMatchObject({ supply_group: null, needs_review: false, name: 'Hakkede tomater' });
+    const { supply_group: _, ...old } = answer();
+    expect(interpretExtraction(old, today)).toMatchObject({ supply_group: null, needs_review: false });
   });
 
   it('keeps only barcodes that look like EAN codes', () => {
@@ -100,10 +108,10 @@ describe('the model schema and prompt', () => {
     const text = JSON.stringify(CAPTURE_SCHEMA);
     expect(text).not.toMatch(/minimum|maximum|minLength|\$schema/);
     expect(CAPTURE_SCHEMA.additionalProperties).toBe(false);
-    expect((CAPTURE_SCHEMA.required as string[]).length).toBe(12);
+    expect((CAPTURE_SCHEMA.required as string[]).length).toBe(13);
   });
   it('names the known product and the photo layout', () => {
-    const p = capturePrompt({ today, photos: 2, known: { barcode: '1', name: 'Kikærter', brand: null, category: 'konserves', unit_size: null } });
+    const p = capturePrompt({ today, photos: 2, known: { barcode: '1', name: 'Kikærter', brand: null, category: 'konserves', unit_size: null, supply_group: null } });
     expect(p.prompt).toContain('billede 2 viser datoen');
     expect(p.prompt).toContain('Kendt produkt (fra stregkoden): Kikærter');
     expect(p.system).toContain('Sidste anvendelsesdato');

@@ -1,9 +1,9 @@
 // The shapes the API and the AI reading share. The server validates with them; the web app uses
 // the inferred types.
 import { z } from 'zod';
-import { CATEGORIES, DATE_TYPES, LOCATIONS } from './constants.ts';
+import { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, SUPPLY_GROUPS } from './constants.ts';
 
-export { CATEGORIES, DATE_TYPES, LOCATIONS };
+export { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, SUPPLY_GROUPS };
 
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
@@ -13,6 +13,10 @@ export type Location = z.infer<typeof Location>;
 
 export const DateType = z.enum(DATE_TYPES);
 export type DateType = z.infer<typeof DateType>;
+
+/** What a batch counts towards in the preparedness advice; null: not chosen (guessed from the category). */
+export const SupplyGroup = z.enum(SUPPLY_GROUPS);
+export type SupplyGroup = z.infer<typeof SupplyGroup>;
 
 export const DatePrecision = z.enum(['day', 'month', 'year']);
 export type DatePrecision = z.infer<typeof DatePrecision>;
@@ -51,6 +55,7 @@ export const ItemCreate = z.object({
   date_precision: DatePrecision.nullish().transform((v) => v ?? null),
   date_raw: optionalText(120),
   barcode: optionalText(32),
+  supply_group: SupplyGroup.nullish().transform((v) => v ?? null),
 });
 export type ItemCreate = z.input<typeof ItemCreate>;
 
@@ -67,6 +72,7 @@ export const ItemPatch = z
     date_precision: DatePrecision.nullable(),
     date_raw: optionalText(120),
     barcode: optionalText(32),
+    supply_group: SupplyGroup.nullable(),
     /** Approving in the review queue clears the flag. */
     needs_review: z.literal(false),
     /** Undo of "Brugt én" or "Kasseret" sets it back to active. */
@@ -129,6 +135,7 @@ export const Item = z.object({
   date_precision: DatePrecision.nullable(),
   date_raw: z.string().nullable(),
   barcode: z.string().nullable(),
+  supply_group: SupplyGroup.nullable(),
   status: ItemStatus,
   needs_review: z.boolean(),
   review_reason: z.string().nullable(),
@@ -143,6 +150,26 @@ export const Item = z.object({
 });
 export type Item = z.infer<typeof Item>;
 
+/** A child, by birth month (yyyy-mm), so the age keeps itself up to date. The name is only for the list. */
+export const Child = z.object({
+  name: z.string().trim().max(40).default(''),
+  born: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Fødselsmåned skrives åååå-mm'),
+});
+export type Child = z.infer<typeof Child>;
+
+/** Who the stock has to feed, and how: the preparedness targets are worked out from it. */
+export const Family = z.object({
+  adults: z.number().int().min(0).max(12),
+  children: z.array(Child).max(12),
+  pets: z.boolean(),
+  /** Warm meals need a camping stove; cold ones more bread and grain, no pasta. */
+  meals: z.enum(MEALS),
+  diet: z.enum(DIETS),
+  /** The authorities say 3 days. */
+  days: z.number().int().min(1).max(30),
+});
+export type Family = z.infer<typeof Family>;
+
 export const Settings = z.object({
   /** "Brug snart" this many days before a use_by date. */
   use_by_soon_days: z.number().int().min(0).max(60),
@@ -152,6 +179,9 @@ export const Settings = z.object({
   notify_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   weekly_summary: z.boolean(),
   default_location: Location,
+  family: Family,
+  /** Ids of the preparedness checklist that are in the house. */
+  preparedness_checked: z.array(z.string().max(40)).max(100),
 });
 export type Settings = z.infer<typeof Settings>;
 export const SettingsPatch = Settings.partial();
@@ -162,6 +192,8 @@ export const DEFAULT_SETTINGS: Settings = {
   notify_time: '08:00',
   weekly_summary: true,
   default_location: 'forrådskammer',
+  family: { adults: 0, children: [], pets: false, meals: 'warm', diet: 'ingen', days: 3 },
+  preparedness_checked: [],
 };
 
 /** What the model returns for a capture (M2). */
@@ -172,6 +204,7 @@ export const CaptureExtraction = z.object({
   unit_size: z.string().nullable(),
   quantity_visible: z.number().int(),
   barcode: z.string().nullable(),
+  supply_group: SupplyGroup.nullable(),
   date_type: DateType,
   date_raw: z.string().nullable(),
   expiry_date: z.string().nullable(),
@@ -191,6 +224,7 @@ export interface Product {
   brand: string | null;
   category: Item['category'];
   unit_size: string | null;
+  supply_group: Item['supply_group'];
   /** Units in all its batches. */
   quantity: number;
   batches: Item[];

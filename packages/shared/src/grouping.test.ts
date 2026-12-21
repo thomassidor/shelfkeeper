@@ -20,6 +20,7 @@ function batch(over: Partial<Item>): Item {
     date_precision: 'day',
     date_raw: null,
     barcode: null,
+    supply_group: null,
     status: 'active',
     needs_review: false,
     review_reason: null,

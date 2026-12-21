@@ -10,7 +10,7 @@ and SQLite) serves the API and the built React app; it runs in Docker behind HTT
 
 | Folder | What |
 | --- | --- |
-| `packages/shared/` | Zod schemas, date logic (`dates.ts`), batches grouped into products and the countdown (`grouping.ts`), reading a photo's answer and the prompt (`extraction.ts`), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
+| `packages/shared/` | Zod schemas, date logic (`dates.ts`), batches grouped into products and the countdown (`grouping.ts`), reading a photo's answer and the prompt (`extraction.ts`), the family's preparedness targets against the stock and the checklist (`preparedness.ts`, after kriseinformation.dk), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
 | `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies), photos (`src/photos.ts`), the background reader (`src/reader.ts`), barcode memory (`src/products.ts`). |
 | `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`, the look in `src/styles.css` (Space Grotesk in `public/fonts/`). |
 

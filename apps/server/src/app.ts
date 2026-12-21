@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { ConsumeBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
+import { checklist, ConsumeBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
 import { ZodError, type ZodType } from 'zod';
 import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
@@ -267,6 +267,13 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
   });
 
   app.get('/api/overview', async () => buildOverview(listItems(db, { status: 'active' }), todayNow(), getSettings(db)));
+
+  // The stock against the authorities' advice for the family, and the rest of the advice to tick off.
+  app.get('/api/preparedness', async () => {
+    const { family, preparedness_checked } = getSettings(db);
+    const today = todayNow();
+    return { report: preparednessReport(listItems(db, { status: 'active' }), family, today), checklist: checklist(family, today), checked: preparedness_checked };
+  });
 
   app.get('/api/settings', async () => ({ settings: getSettings(db) }));
   app.patch('/api/settings', async (req) => ({ settings: updateSettings(db, parse(SettingsPatch, req.body)) }));

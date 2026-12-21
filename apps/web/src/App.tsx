@@ -10,6 +10,8 @@ import { Login } from './screens/Login.tsx';
 import { Overview } from './screens/Overview.tsx';
 import { ProductScreen } from './screens/Product.tsx';
 import { SettingsScreen } from './screens/Settings.tsx';
+import { FamilyScreen } from './screens/Family.tsx';
+import { Preparedness } from './screens/Preparedness.tsx';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -38,6 +40,8 @@ export function App() {
         {route.name === 'product' && <ProductScreen key={route.key} productKey={route.key} />}
         {route.name === 'settings' && <SettingsScreen user={user} onLogout={() => setUser(null)} />}
         {route.name === 'review' && <ReviewQueue />}
+        {route.name === 'preparedness' && <Preparedness />}
+        {route.name === 'family' && <FamilyScreen />}
       </main>
       <nav className="tabs" aria-label="Hovedmenu">
         <a href={href.overview} aria-current={route.name === 'overview' ? 'page' : undefined}>

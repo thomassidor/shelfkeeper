@@ -15,6 +15,13 @@
       "when": 1797830882147,
       "tag": "0001_capture_status",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797852018987,
+      "tag": "0002_supply_group",
+      "breakpoints": true
     }
   ]
 }
