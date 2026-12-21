@@ -111,11 +111,12 @@ export function expiryState(
 }
 
 export function overviewSection(
-  item: Pick<Item, 'date_type' | 'expiry_date' | 'needs_review'>,
+  item: Pick<Item, 'date_type' | 'expiry_date' | 'needs_review'> & { capture_status?: Item['capture_status'] },
   today: string,
   settings: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>,
 ): OverviewSectionKey {
-  if (item.needs_review) return 'review';
+  // Being read, or needing a person: both at the top.
+  if (item.needs_review || item.capture_status === 'reading') return 'review';
   const state = expiryState(item, today, settings);
   if (state === 'expired') return 'expired';
   if (state === 'soon') return 'soon';

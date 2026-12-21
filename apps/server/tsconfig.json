@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
-  "include": ["src", "scripts", "test", "drizzle.config.ts"],
+  "include": ["src", "scripts", "test", "drizzle.config.ts", "../../scripts/*.ts"],
   "references": [{ "path": "../../packages/shared" }]
 }

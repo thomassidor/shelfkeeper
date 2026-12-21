@@ -1,0 +1,193 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { createLlm, LlmError, type Llm } from 'keeperkit/llm';
+import sharp from 'sharp';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.ts';
+import { openUsers } from '../src/auth.ts';
+import { openDb, type Db } from '../src/db/index.ts';
+import { CaptureReader } from '../src/reader.ts';
+
+const today = '2026-12-21';
+let db: Db;
+let app: FastifyInstance;
+let reader: CaptureReader;
+let cookie = '';
+let dataDir = '';
+
+const reading = (over: Record<string, unknown> = {}) => ({
+  name: 'Hakkede tomater',
+  brand: 'Mutti',
+  category: 'konserves',
+  unit_size: '400 g',
+  quantity_visible: 1,
+  barcode: '8005110060107',
+  date_type: 'best_before',
+  date_raw: 'BF 12.03.28',
+  expiry_date: '2028-03-12',
+  date_precision: 'day',
+  confidence: { product: 0.95, date: 0.93 },
+  notes: null,
+  ...over,
+});
+
+/** An LLM that answers from a list, and records what it was asked. */
+function scripted(answers: (object | Error)[]) {
+  const asked: { prompt: string; images: number }[] = [];
+  const llm: Llm = {
+    ...createLlm({ backend: 'fake', answer: {} }),
+    async ask(req) {
+      asked.push({ prompt: req.prompt, images: req.images?.length ?? 0 });
+      const next = answers.shift();
+      if (next instanceof Error) throw next;
+      return { data: (next ?? null) as never, text: JSON.stringify(next), model: 'claude-sonnet-5-5', usage: { input_tokens: 1500, output_tokens: 200 }, costUsd: 0.0075, tries: 1 };
+    },
+  };
+  return { llm, asked };
+}
+
+const jpeg = (w = 2400, h = 1800) => sharp({ create: { width: w, height: h, channels: 3, background: '#c33' } }).jpeg().toBuffer();
+
+async function capture(files: Record<string, Buffer>, fields: Record<string, string> = {}) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(files)) form.append(k, new Blob([v], { type: 'image/jpeg' }), `${k}.jpg`);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  return app.inject({ method: 'POST', url: '/api/captures', payload: form, headers: { cookie } });
+}
+
+async function setup(llm: Llm | null) {
+  dataDir = mkdtempSync(join(tmpdir(), 'sk-data-'));
+  db = openDb(':memory:');
+  const users = openUsers(db, { secret: 'test-secret-'.repeat(4), trustProxy: false });
+  await users.add({ name: 'Anna', login: 'anna@example.com', password: 'hemmelig-kode', role: 'admin' });
+  reader = new CaptureReader({ db, dataDir, llm, today: () => today, openFoodFacts: false });
+  app = await buildApp({ db, users, reader, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir }, today: () => today });
+  const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
+  cookie = String(login.headers['set-cookie']).split(';')[0]!;
+}
+
+afterEach(async () => {
+  await reader.whenIdle();
+  await app.close();
+});
+
+describe('captures', () => {
+  let script: ReturnType<typeof scripted>;
+  beforeEach(async () => {
+    script = scripted([reading()]);
+    await setup(script.llm);
+  });
+
+  it('saves at once (202, reading), then fills the batch in from the photos', async () => {
+    const r = await capture({ front: await jpeg() });
+    expect(r.statusCode).toBe(202);
+    const { itemId, item } = r.json();
+    expect(item).toMatchObject({ capture_status: 'reading', name: 'Ny vare' });
+    expect(item.photos).toHaveLength(1);
+
+    const during = await app.inject({ url: '/api/overview', headers: { cookie } });
+    expect(during.json().sections[0].items.map((i: { id: string }) => i.id)).toEqual([itemId]);
+
+    await reader.whenIdle();
+    const done = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
+    expect(done.status).toBe('done');
+    expect(done.item).toMatchObject({ name: 'Hakkede tomater', expiry_date: '2028-03-12', needs_review: false, capture_status: null, ai_confidence: 0.93 });
+    expect(script.asked[0]).toMatchObject({ images: 1 });
+
+    // Tokens are logged for the cost; the product is remembered by its barcode.
+    const usage = db.$client.prepare("SELECT detail FROM audit_log WHERE action = 'capture.read'").get() as { detail: string };
+    expect(JSON.parse(usage.detail)).toMatchObject({ usage: { input_tokens: 1500, output_tokens: 200 }, costUsd: 0.0075 });
+    expect(db.$client.prepare('SELECT name FROM products WHERE barcode = ?').get('8005110060107')).toEqual({ name: 'Hakkede tomater' });
+  });
+
+  it('stores photos upright, at most 1600 px, with a thumbnail, only for someone signed in', async () => {
+    const { item } = (await capture({ front: await jpeg(), date: await jpeg(800, 600) })).json();
+    expect(item.photos.map((p: { kind: string }) => p.kind)).toEqual(['front', 'date']);
+    const big = await app.inject({ url: `/photos/${item.photos[0].id}`, headers: { cookie } });
+    expect(big.headers['content-type']).toBe('image/jpeg');
+    const meta = await sharp(big.rawPayload).metadata();
+    expect([meta.width, meta.height]).toEqual([1600, 1200]);
+    const thumb = await sharp((await app.inject({ url: `/photos/${item.photos[0].id}?size=thumb`, headers: { cookie } })).rawPayload).metadata();
+    expect(thumb.width).toBe(320);
+    expect((await app.inject({ url: `/photos/${item.photos[0].id}` })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/photos/../../etc/passwd', headers: { cookie } })).statusCode).toBe(404);
+  });
+
+  it('refuses a capture without a photo of the item, and a file that is not an image', async () => {
+    expect((await capture({ date: await jpeg() })).statusCode).toBe(400);
+    const bad = await capture({ front: Buffer.from('not an image') });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.code).toBe('bad_image');
+  });
+});
+
+describe('when reading goes wrong', () => {
+  it('a failed call saves the batch for review', async () => {
+    await setup(scripted([new LlmError('failed', 'overloaded')]).llm);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    const { status, item } = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
+    expect(status).toBe('failed');
+    expect(item).toMatchObject({ needs_review: true, review_reason: 'Aflæsning fejlede', name: 'Ukendt vare' });
+    expect(db.$client.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'capture.failed'").get()).toEqual({ n: 1 });
+  });
+
+  it('without an API key the photos are kept for a person to fill in', async () => {
+    await setup(null);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    const item = (await app.inject({ url: `/api/items/${itemId}`, headers: { cookie } })).json().item;
+    expect(item).toMatchObject({ needs_review: true, capture_status: 'failed' });
+    expect(item.review_reason).toContain('ingen API-nøgle');
+  });
+
+  it('an unsure date goes to the review queue; approving it remembers the product', async () => {
+    await setup(scripted([reading({ confidence: { product: 0.9, date: 0.5 } })]).llm);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    const item = (await app.inject({ url: `/api/items/${itemId}`, headers: { cookie } })).json().item;
+    expect(item).toMatchObject({ needs_review: true, review_reason: 'Datoen er usikkert aflæst' });
+    expect(db.$client.prepare('SELECT count(*) AS n FROM products').get()).toEqual({ n: 0 });
+    await app.inject({ method: 'PATCH', url: `/api/items/${itemId}`, headers: { cookie }, payload: { needs_review: false, expiry_date: '2028-03-15' } });
+    expect(db.$client.prepare('SELECT name FROM products').get()).toEqual({ name: 'Hakkede tomater' });
+  });
+});
+
+describe('known products', () => {
+  it('"Tilføj én mere" sends the known product with the photo, and the new batch keeps it', async () => {
+    const script = scripted([reading(), reading({ name: 'Tomater i dåse', category: 'andet', barcode: null, expiry_date: '2029-01-31', date_raw: 'BF 31.01.29' })]);
+    await setup(script.llm);
+    const first = (await capture({ front: await jpeg() })).json().itemId;
+    await reader.whenIdle();
+    const second = (await capture({ date: await jpeg(), front: await jpeg() }, { like: first })).json().itemId;
+    await reader.whenIdle();
+    expect(script.asked[1]!.prompt).toContain('Kendt produkt (fra stregkoden): Hakkede tomater');
+    const item = (await app.inject({ url: `/api/items/${second}`, headers: { cookie } })).json().item;
+    expect(item).toMatchObject({ name: 'Hakkede tomater', category: 'konserves', barcode: '8005110060107', expiry_date: '2029-01-31' });
+  });
+
+  it('a barcode read off the photo that is already known gives the product', async () => {
+    await setup(scripted([reading(), reading({ name: 'Noget andet', brand: null })]).llm);
+    await capture({ front: await jpeg() });
+    await reader.whenIdle();
+    const id = (await capture({ front: await jpeg() })).json().itemId;
+    await reader.whenIdle();
+    expect((await app.inject({ url: `/api/items/${id}`, headers: { cookie } })).json().item).toMatchObject({ name: 'Hakkede tomater', brand: 'Mutti' });
+  });
+
+  it('resumes batches left reading by a restart', async () => {
+    await setup(scripted([reading()]).llm);
+    const r = await app.inject({ method: 'POST', url: '/api/captures', headers: { cookie }, payload: await (async () => {
+      const f = new FormData(); f.append('front', new Blob([await jpeg()], { type: 'image/jpeg' }), 'f.jpg'); return f;
+    })() });
+    await reader.whenIdle();
+    db.$client.prepare("UPDATE items SET capture_status = 'reading'").run();
+    const again = new CaptureReader({ db, dataDir, llm: scripted([reading({ name: 'Igen' })]).llm, today: () => today, openFoodFacts: false });
+    expect(again.resume()).toBe(1);
+    await again.whenIdle();
+    // Read again; its barcode is known by now, so the product comes from memory, not from 'Igen'.
+    expect((await app.inject({ url: `/api/items/${r.json().itemId}`, headers: { cookie } })).json().item).toMatchObject({ name: 'Hakkede tomater', capture_status: null });
+  });
+});

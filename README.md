@@ -9,12 +9,19 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 - **Danish UI**, Danish and Nordic date formats ("Bedst før", "Mindst holdbar til", "Sidste
   anvendelsesdato", "Bäst före", dot-matrix prints).
 
-Status: milestone 1 of 4. Sign-in (with a one-time code to choose a password the first time), adding batches by hand, the overview and the inventory work.
-Reading photos with Claude (M2), offline use and push notifications (M3), and backups, CSV export
-and a print page (M4) come next.
+Status: milestone 2 of 4. Photograph a package and Claude reads the product and the date in the
+background; anything it is unsure of lands in the review queue. Sign-in (with a one-time code to
+choose a password the first time), the overview and the inventory work too. Offline use and push
+notifications (M3), and backups, CSV export and a print page (M4) come next.
 
 ## Screens
 
+- **+**: opens the camera. One photo, or two when the date is somewhere else on the package
+  ("Står datoen på samme billede?"). The card shows "Aflæser …" while Claude reads it, and you can
+  photograph the next item straight away. A barcode it has seen before fills in the product, so
+  only the date is read.
+- **Tjek-kø**: what needs a person, one at a time: the photo large, what was read, the date to
+  fix, **Godkend**.
 - **Overblik**: what needs a look, what has expired, what to use soon, the next six months and the
   rest. "Brugt én" takes one from the batch, "Kasseret" throws it out; both can be undone for 5 s.
 - **Lager**: everything, searchable, filtered by category and place, sorted by date or name.
@@ -26,8 +33,8 @@ and a print page (M4) come next.
 
 TypeScript throughout. React and Vite; Node 22 and Fastify; SQLite (better-sqlite3) with Drizzle
 migrations; zod schemas shared by the API and the web app. Users, sign-in and setup codes come from
-[keeperkit](https://github.com/thomassidor/keeperkit). Later milestones add the Anthropic SDK,
-`sharp`, `web-push`, `node-cron` and `vite-plugin-pwa`.
+[keeperkit](https://github.com/thomassidor/keeperkit). Photos are read with the Anthropic API (through keeperkit) and shrunk with `sharp`; uploads use
+`@fastify/multipart`. Later milestones add `web-push`, `node-cron` and `vite-plugin-pwa`.
 
 ## Run it
 
@@ -68,11 +75,20 @@ The phone needs HTTPS. Two ways:
   then serve Vite with the certificate (`server.https` in `apps/web/vite.config.ts`) and
   `SHELFKEEPER_DEV_HOST=0.0.0.0`.
 
+## How well it reads
+
+`npm run eval:extraction` runs the photos in `fixtures/captures/` (see its README) through the
+same reading as the app and prints how many dates were right, how many were wrong but flagged
+for review, and how many were wrong without a flag (the one number that must be 0).
+
 ## Settings
 
 | Variable | Default | What |
 | --- | --- | --- |
 | `SHELFKEEPER_ADMIN` | `admin` | the admin's login (an email); a setup code is logged until it has a password |
+| `ANTHROPIC_API_KEY` | | reads the photos; without it every photo waits for a person |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | the model that reads them |
+| `OFF_ENABLED` | `false` | look new barcodes up in Open Food Facts |
 | `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the session cookies |
 | `TZ` | the system's | the household's time zone: what "today" is |
 | `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |

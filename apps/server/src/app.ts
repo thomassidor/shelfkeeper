@@ -1,6 +1,7 @@
 // The HTTP server: the JSON API under /api, and in production the built web app.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { ConsumeBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
@@ -10,7 +11,11 @@ import { createLoginLimiter, type User, type Users } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { ApiFailure } from './errors.ts';
-import { buildOverview, consumeItem, createItem, discardItem, duplicateItem, getItem, listItems, updateItem } from './items.ts';
+import { buildOverview, consumeItem, createCaptureItem, createItem, discardItem, duplicateItem, getItem, listItems, updateItem } from './items.ts';
+import { readPhoto, removePhoto, storePhoto } from './photos.ts';
+import type { CaptureReader } from './reader.ts';
+import { eq } from 'drizzle-orm';
+import { photos as photosTable } from './db/schema.ts';
 import { getSettings, updateSettings } from './settings.ts';
 
 declare module 'fastify' {
@@ -22,7 +27,9 @@ declare module 'fastify' {
 export interface AppOptions {
   db: Db;
   users: Users;
-  config: Pick<Config, 'webDir' | 'trustProxy' | 'timeZone'>;
+  /** Reads captures in the background; without one, captures stay "reading" (tests). */
+  reader?: CaptureReader | null;
+  config: Pick<Config, 'webDir' | 'trustProxy' | 'timeZone' | 'dataDir'>;
   logger?: boolean;
   /** For tests: a fixed "today". */
   today?: () => string;
@@ -54,12 +61,14 @@ function userFailure(e: unknown): never {
   throw e;
 }
 
-export async function buildApp({ db, users, config, logger = false, today }: AppOptions) {
+export async function buildApp({ db, users, reader = null, config, logger = false, today }: AppOptions) {
   const app = Fastify({ logger, trustProxy: config.trustProxy, bodyLimit: 1_000_000 });
   const todayNow = today ?? (() => todayIn(config.timeZone));
   const limiter = createLoginLimiter();
 
   app.decorateRequest('user', null);
+  // Two photos of at most ~1600 px from the phone; the raw camera file if the browser couldn't shrink it.
+  await app.register(multipart, { limits: { files: 2, fileSize: 15_000_000, fields: 5 } });
 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ApiFailure) return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
@@ -190,6 +199,52 @@ export async function buildApp({ db, users, config, logger = false, today }: App
   app.post<{ Params: { id: string } }>('/api/items/:id/duplicate', async (req, reply) =>
     reply.status(201).send({ item: duplicateItem(db, user(req).id, req.params.id) }),
   );
+
+  // Photos: "+" on the phone. The batch is saved at once and read in the background (202).
+  app.post('/api/captures', async (req, reply) => {
+    const me = user(req);
+    const files: { kind: 'front' | 'date'; buffer: Buffer }[] = [];
+    let like: string | undefined;
+    for await (const part of req.parts()) {
+      if (part.type === 'file') {
+        if (part.fieldname !== 'front' && part.fieldname !== 'date') throw new ApiFailure(400, 'invalid', 'Ukendt billedfelt');
+        const buffer = await part.toBuffer();
+        if (part.file.truncated) throw new ApiFailure(413, 'too_large', 'Billedet er for stort');
+        files.push({ kind: part.fieldname, buffer });
+      } else if (part.fieldname === 'like') {
+        like = String(part.value);
+      }
+    }
+    // "Tilføj én mere" knows the product already: a photo of the date is enough.
+    const source = like ? getItem(db, like) : null;
+    if (!files.length || (!source && !files.some((f) => f.kind === 'front'))) throw new ApiFailure(400, 'invalid', 'Der mangler et billede af varen');
+    const stored = [];
+    try {
+      for (const f of files) stored.push({ ...(await storePhoto(config.dataDir, f.buffer)), kind: f.kind });
+    } catch (e) {
+      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      throw e;
+    }
+    const item = createCaptureItem(db, me.id, getSettings(db).default_location, stored, source);
+    reader?.enqueue(item.id);
+    return reply.status(202).send({ itemId: item.id, item });
+  });
+
+  app.get<{ Params: { itemId: string } }>('/api/captures/:itemId', async (req) => {
+    const item = getItem(db, req.params.itemId);
+    return { status: item.capture_status === 'reading' ? 'reading' : item.capture_status === 'failed' ? 'failed' : 'done', item };
+  });
+
+  // Photos only for someone signed in (the onRequest hook checks /photos/ too).
+  app.get<{ Params: { id: string }; Querystring: { size?: string } }>('/photos/:id', async (req, reply) => {
+    const id = req.params.id.replace(/\.jpg$/, '');
+    if (!/^[0-9a-f-]{36}$/.test(id) || !db.select({ id: photosTable.id }).from(photosTable).where(eq(photosTable.id, id)).get()) {
+      throw new ApiFailure(404, 'not_found', 'Billedet findes ikke');
+    }
+    const data = await readPhoto(config.dataDir, id, req.query.size === 'thumb').catch(() => null);
+    if (!data) throw new ApiFailure(404, 'not_found', 'Billedet findes ikke');
+    return reply.type('image/jpeg').header('cache-control', 'private, max-age=31536000, immutable').send(data);
+  });
 
   app.get('/api/overview', async () => buildOverview(listItems(db, { status: 'active' }), todayNow(), getSettings(db)));
 

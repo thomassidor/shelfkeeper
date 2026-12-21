@@ -13,6 +13,7 @@ import {
   type Settings,
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
+import { useCapture } from '../capture.tsx';
 import { ErrorBox } from '../components.tsx';
 import { go, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
@@ -69,6 +70,7 @@ function draftDate(d: Draft): string | null {
 
 export function ItemForm({ id }: { id?: string }) {
   const toast = useToast();
+  const capture = useCapture();
   const [item, setItem] = useState<Item | null>(null);
   const [draft, setDraft] = useState<Draft | null>(id ? null : empty());
   const [error, setError] = useState('');
@@ -178,6 +180,14 @@ export function ItemForm({ id }: { id?: string }) {
         <h1>{item ? item.name : 'Ny vare'}</h1>
       </header>
 
+      {item && item.photos.length > 0 && (
+        <div className="detail-photos">
+          {item.photos.map((p) => (
+            <img key={p.id} src={`/photos/${p.id}`} alt={p.kind === 'front' ? 'Varen' : 'Datoen'} loading="lazy" />
+          ))}
+        </div>
+      )}
+      {item?.capture_status === 'reading' && <p className="closed-note">Aflæser billedet …</p>}
       {item?.needs_review && (
         <div className="review-banner">
           <p>{item.review_reason ?? 'Varen skal tjekkes.'}</p>
@@ -286,6 +296,9 @@ export function ItemForm({ id }: { id?: string }) {
           </button>
           <button type="button" onClick={() => act('duplicate')}>
             Kopiér parti
+          </button>
+          <button type="button" className="span-all primary" onClick={() => capture.start({ id: item.id, name: item.name })}>
+            Tilføj én mere (billede af datoen)
           </button>
           <button type="button" className="danger" onClick={() => act('discard')}>
             Kasseret

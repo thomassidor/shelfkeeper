@@ -1,0 +1,1 @@
+ALTER TABLE `items` ADD `capture_status` text;

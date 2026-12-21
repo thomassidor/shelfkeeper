@@ -18,7 +18,8 @@
     "typecheck": "tsc -b",
     "check": "npm run typecheck && npm test",
     "db:generate": "npm run db:generate -w @shelfkeeper/server --",
-    "user:setup-code": "npm run user:setup-code -w @shelfkeeper/server --"
+    "user:setup-code": "npm run user:setup-code -w @shelfkeeper/server --",
+    "eval:extraction": "node --env-file-if-exists=.env scripts/eval-extraction.ts"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
@@ -28,7 +29,8 @@
   "allowScripts": {
     "esbuild@0.18.20": true,
     "esbuild@0.25.12": true,
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "better-sqlite3@13.2.0": true
   },
   "license": "Apache-2.0"
 }
