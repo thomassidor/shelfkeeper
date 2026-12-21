@@ -63,6 +63,13 @@ describe('sign-in', () => {
     expect((await login('hemmelig-kode', '203.0.113.6')).statusCode).toBe(200);
     await papp.close();
   });
+  it('password checks take turns: one address sending many at once is told to try again, in Danish', async () => {
+    const tries = await Promise.all(Array.from({ length: 4 }, () =>
+      app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: '203.0.113.9', payload: { email: 'anna@example.com', password: 'forkert' } })));
+    const busy = tries.filter((r) => r.statusCode === 503);
+    expect(busy.length).toBeGreaterThanOrEqual(2);
+    expect(busy[0]!.json().error).toMatchObject({ code: 'busy', message: 'For mange logins på én gang. Prøv igen om et øjeblik.' });
+  });
   it('logout clears the cookie', async () => {
     const out = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie } });
     expect(String(out.headers['set-cookie'])).toMatch(/Max-Age=0/);
