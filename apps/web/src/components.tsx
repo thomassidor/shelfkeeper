@@ -147,3 +147,17 @@ export function BackLink({ to = href.overview }: { to?: string }) {
     </a>
   );
 }
+
+/** The app's mark (public/icon.svg), drawn inline so it is there offline too: on the main screens' headers. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#2f5d3a" />
+      <path d="M12 22h40M12 42h40" fill="none" stroke="#f6f5f1" strokeWidth="4" strokeLinecap="round" />
+      <rect x="18" y="10" width="10" height="12" rx="2" fill="#f2c14e" />
+      <rect x="32" y="13" width="8" height="9" rx="2" fill="#f6f5f1" />
+      <rect x="20" y="30" width="8" height="12" rx="2" fill="#f6f5f1" />
+      <rect x="32" y="28" width="12" height="14" rx="2" fill="#e0794f" />
+    </svg>
+  );
+}

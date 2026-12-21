@@ -116,6 +116,71 @@ describe('captures', () => {
     expect((await app.inject({ url: '/photos/../../etc/passwd', headers: { cookie } })).statusCode).toBe(404);
   });
 
+  it('takes the item, its barcode and its date as three photos, with how many and where', async () => {
+    const r = await capture({ date: await jpeg(), front: await jpeg(), barcode: await jpeg() }, { quantity: '3', location: 'køleskab' });
+    expect(r.statusCode).toBe(202);
+    const { itemId, item } = r.json();
+    expect(item.photos.map((p: { kind: string }) => p.kind)).toEqual(['front', 'barcode', 'date']);
+    expect(item).toMatchObject({ quantity: 3, location: 'køleskab' });
+    await reader.whenIdle();
+    expect(script.asked[0]).toMatchObject({ images: 3 });
+    expect(script.asked[0]!.prompt).toContain('billede 2 viser stregkoden, billede 3 viser datoen');
+    // the count given on the phone wins over what the photo shows
+    const done = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
+    expect(done.item).toMatchObject({ quantity: 3, location: 'køleskab', name: 'Hakkede tomater' });
+  });
+
+  it('makes a batch per date photo of one product, each with its own count, all with the item and barcode', async () => {
+    script = scripted([reading(), reading({ expiry_date: '2028-06-01', date_raw: 'BF 01.06.28' })]);
+    await setup(script.llm);
+    const form = new FormData();
+    const add = async (k: string) => form.append(k, new Blob([await jpeg()], { type: 'image/jpeg' }), `${k}.jpg`);
+    await add('front');
+    await add('barcode');
+    await add('date');
+    await add('date');
+    form.append('quantities', '2,3');
+    form.append('location', 'kælder');
+    const r = await app.inject({ method: 'POST', url: '/api/captures', payload: form, headers: { cookie } });
+    expect(r.statusCode).toBe(202);
+    const { itemIds } = r.json();
+    expect(itemIds).toHaveLength(2);
+    await reader.whenIdle();
+    const items = await Promise.all(itemIds.map(async (id: string) => (await app.inject({ url: `/api/captures/${id}`, headers: { cookie } })).json().item));
+    expect(items.map((i) => [i.quantity, i.location, i.photos.map((p: { kind: string }) => p.kind)])).toEqual([
+      [2, 'kælder', ['front', 'barcode', 'date']],
+      [3, 'kælder', ['front', 'barcode', 'date']],
+    ]);
+    // each batch has its own copies of the photos, so deleting one leaves the other whole
+    expect(new Set(items.flatMap((i) => i.photos.map((p: { id: string }) => p.id))).size).toBe(6);
+    expect(items.map((i) => i.expiry_date).sort()).toEqual(['2028-03-12', '2028-06-01']);
+    expect(script.asked).toHaveLength(2);
+  });
+
+  it('refuses counts that do not match the dates', async () => {
+    const form = new FormData();
+    for (const k of ['front', 'date', 'date']) form.append(k, new Blob([await jpeg()], { type: 'image/jpeg' }), `${k}.jpg`);
+    form.append('quantities', '2');
+    expect((await app.inject({ method: 'POST', url: '/api/captures', payload: form, headers: { cookie } })).statusCode).toBe(400);
+  });
+
+  it('takes a multipack count from the photo when none was given', async () => {
+    script.asked.length = 0;
+    await setup(scripted([reading({ quantity_visible: 4 })]).llm);
+    const { itemId } = (await capture({ front: await jpeg() })).json();
+    await reader.whenIdle();
+    expect((await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json().item.quantity).toBe(4);
+  });
+
+  it('refuses two photos of the item, a made-up kind and a bad count or place', async () => {
+    const twice = new FormData();
+    for (const _ of [1, 2]) twice.append('front', new Blob([await jpeg()], { type: 'image/jpeg' }), 'f.jpg');
+    expect((await app.inject({ method: 'POST', url: '/api/captures', payload: twice, headers: { cookie } })).statusCode).toBe(400);
+    expect((await capture({ back: await jpeg() })).statusCode).toBe(400);
+    expect((await capture({ front: await jpeg() }, { quantity: '0' })).statusCode).toBe(400);
+    expect((await capture({ front: await jpeg() }, { location: 'garagen' })).statusCode).toBe(400);
+  });
+
   it('refuses a capture without a photo of the item, and a file that is not an image', async () => {
     expect((await capture({ date: await jpeg() })).statusCode).toBe(400);
     const bad = await capture({ front: Buffer.from('not an image') });
@@ -125,6 +190,18 @@ describe('captures', () => {
 });
 
 describe('when reading goes wrong', () => {
+  it('keeps the count given on the phone when reading fails or is off', async () => {
+    await setup(scripted([new LlmError('failed', 'overloaded')]).llm);
+    const failed = (await capture({ front: await jpeg() }, { quantity: '3' })).json().itemId;
+    await reader.whenIdle();
+    expect((await app.inject({ url: `/api/captures/${failed}`, headers: { cookie } })).json().item).toMatchObject({ quantity: 3, needs_review: true });
+    await app.close();
+    await setup(null);
+    const off = (await capture({ front: await jpeg() }, { quantities: '4' })).json().itemId;
+    await reader.whenIdle();
+    expect((await app.inject({ url: `/api/captures/${off}`, headers: { cookie } })).json().item.quantity).toBe(4);
+  });
+
   it('a failed call saves the batch for review', async () => {
     await setup(scripted([new LlmError('failed', 'overloaded')]).llm);
     const { itemId } = (await capture({ front: await jpeg() })).json();

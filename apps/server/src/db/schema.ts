@@ -2,7 +2,7 @@
 // drizzle/; the server applies pending migrations when it starts.
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { CATEGORIES, DATE_TYPES, LOCATIONS, SUPPLY_GROUPS } from '@shelfkeeper/shared';
+import { CATEGORIES, DATE_TYPES, LOCATIONS, PHOTO_KINDS, SUPPLY_GROUPS } from '@shelfkeeper/shared';
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -47,7 +47,7 @@ export const photos = sqliteTable('photos', {
   item_id: text('item_id')
     .notNull()
     .references(() => items.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: ['front', 'date'] }).notNull(),
+  kind: text('kind', { enum: PHOTO_KINDS }).notNull(),
   path: text('path').notNull(),
   created_at: text('created_at').notNull().default(now),
 });

@@ -8,6 +8,7 @@ import {
   DATE_TYPES,
   LOCATIONS,
   LOCATION_LABELS,
+  PHOTO_KIND_LABELS,
   SUPPLY_GROUP_LABELS,
   SUPPLY_GROUPS,
   guessSupplyGroup,
@@ -198,7 +199,7 @@ export function ItemForm({ id }: { id?: string }) {
       {item && item.photos.length > 0 && (
         <div className="detail-photos">
           {item.photos.map((p) => (
-            <img key={p.id} src={`/photos/${p.id}`} alt={p.kind === 'front' ? 'Varen' : 'Datoen'} loading="lazy" />
+            <img key={p.id} src={`/photos/${p.id}`} alt={PHOTO_KIND_LABELS[p.kind]} loading="lazy" />
           ))}
         </div>
       )}

@@ -1,5 +1,5 @@
 // Danish words for the enums, for the UI and the CSV export.
-import type { Category, DatePrecision, DateType, Family, Location, SupplyGroup } from './schemas.ts';
+import type { Category, DatePrecision, DateType, Family, Location, PhotoKind, SupplyGroup } from './schemas.ts';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   konserves: 'Konserves',
@@ -20,6 +20,12 @@ export const LOCATION_LABELS: Record<Location, string> = {
   fryser: 'Fryser',
   kælder: 'Kælder',
   andet: 'Andet',
+};
+
+export const PHOTO_KIND_LABELS: Record<PhotoKind, string> = {
+  front: 'Varen',
+  barcode: 'Stregkoden',
+  date: 'Datoen',
 };
 
 export const DATE_TYPE_LABELS: Record<DateType, string> = {

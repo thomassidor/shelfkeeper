@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, groupByProduct, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { ErrorBox, ProductRow, SettingsLink } from '../components.tsx';
+import { ErrorBox, Logo, ProductRow, SettingsLink } from '../components.tsx';
 
 export function Inventory() {
   const [items, setItems] = useState<Item[] | null>(null);
@@ -40,6 +40,7 @@ export function Inventory() {
   return (
     <>
       <header className="top">
+        <Logo />
         <h1>Lager</h1>
         <SettingsLink />
       </header>

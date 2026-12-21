@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction } from './extraction.ts';
+import { CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, photoLayout } from './extraction.ts';
 
 const today = '2026-12-21';
 const answer = (over: Record<string, unknown> = {}) => ({
@@ -103,6 +103,18 @@ describe('interpretExtraction', () => {
   });
 });
 
+describe('the photo layout in the prompt', () => {
+  it('names each photo in the order taken', () => {
+    expect(photoLayout(['front', 'barcode', 'date'])).toBe('Billede 1 viser varen, billede 2 viser stregkoden, billede 3 viser datoen.');
+  });
+  it('says where to look for what has no photo of its own', () => {
+    expect(photoLayout(['front'])).toBe('Billedet viser varen. Stregkoden og datoen står måske på samme billede.');
+    expect(photoLayout(['front', 'barcode'])).toBe('Billede 1 viser varen, billede 2 viser stregkoden. Datoen står måske på et af billederne.');
+    // "Tilføj én mere": only the date
+    expect(photoLayout(['date'])).toBe('Billedet viser datoen. Stregkoden står måske på samme billede.');
+  });
+});
+
 describe('the model schema and prompt', () => {
   it('has no keywords structured output refuses, and closed objects', () => {
     const text = JSON.stringify(CAPTURE_SCHEMA);
@@ -111,8 +123,8 @@ describe('the model schema and prompt', () => {
     expect((CAPTURE_SCHEMA.required as string[]).length).toBe(13);
   });
   it('names the known product and the photo layout', () => {
-    const p = capturePrompt({ today, photos: 2, known: { barcode: '1', name: 'Kikærter', brand: null, category: 'konserves', unit_size: null, supply_group: null } });
-    expect(p.prompt).toContain('billede 2 viser datoen');
+    const p = capturePrompt({ today, photos: ['front', 'date'], known: { barcode: '1', name: 'Kikærter', brand: null, category: 'konserves', unit_size: null, supply_group: null } });
+    expect(p.prompt).toContain('Billede 1 viser varen, billede 2 viser datoen. Stregkoden står måske på et af billederne.');
     expect(p.prompt).toContain('Kendt produkt (fra stregkoden): Kikærter');
     expect(p.system).toContain('Sidste anvendelsesdato');
     expect(p.system).toContain('produktionsdato');

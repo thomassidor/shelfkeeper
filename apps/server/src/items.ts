@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import {
+  byPhotoKind,
   compareByExpiry,
   groupByProduct,
   ItemCreate,
@@ -14,6 +15,7 @@ import {
   singleProduct,
   type Item,
   type ItemQuery,
+  type PhotoKind,
   type Overview,
   type Product,
   type ReadResult,
@@ -38,7 +40,7 @@ function withPhotos(db: Db, rows: Row[]): Item[] {
       byItem.set(p.item_id, list);
     }
   }
-  return rows.map((r) => ({ ...r, photos: (byItem.get(r.id) ?? []).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'front' ? -1 : 1)) }));
+  return rows.map((r) => ({ ...r, photos: (byItem.get(r.id) ?? []).sort(byPhotoKind) }));
 }
 
 export function audit(db: Db, userId: number | null, action: string, itemId: string | null, detail?: unknown): void {
@@ -166,8 +168,18 @@ export function buildOverview(list: Item[], today: string, settings: Settings): 
   };
 }
 
-/** A batch made from photos: saved at once as "reading", filled in when the reading is done. */
-export function createCaptureItem(db: Db, userId: number, location: Item['location'], photoIds: { id: string; path: string; kind: 'front' | 'date' }[], like?: Item | null): Item {
+/**
+ * A batch made from photos: saved at once as "reading", filled in when the reading is done. Where it
+ * stands and how many there are come from the person when they gave them, else from `like` (the
+ * batch it is one more of), else the default place and 1.
+ */
+export function createCaptureItem(
+  db: Db,
+  userId: number,
+  photoIds: { id: string; path: string; kind: PhotoKind }[],
+  o: { defaultLocation: Item['location']; like?: Item | null; location?: Item['location']; quantity?: number },
+): Item {
+  const like = o.like;
   const id = randomUUID();
   db.transaction((tx) => {
     tx.insert(items)
@@ -179,7 +191,8 @@ export function createCaptureItem(db: Db, userId: number, location: Item['locati
         unit_size: like?.unit_size ?? null,
         barcode: like?.barcode ?? null,
         supply_group: like?.supply_group ?? null,
-        location: like?.location ?? location,
+        location: o.location ?? like?.location ?? o.defaultLocation,
+        quantity: o.quantity ?? 1,
         date_type: like?.date_type ?? 'best_before',
         capture_status: 'reading',
         created_by: userId,
@@ -187,7 +200,7 @@ export function createCaptureItem(db: Db, userId: number, location: Item['locati
       .run();
     for (const p of photoIds) tx.insert(photos).values({ id: p.id, item_id: id, kind: p.kind, path: p.path }).run();
   });
-  audit(db, userId, 'item.capture', id, { photos: photoIds.length, like: like?.id ?? null });
+  audit(db, userId, 'item.capture', id, { photos: photoIds.map((p) => p.kind), like: like?.id ?? null });
   return getItem(db, id);
 }
 

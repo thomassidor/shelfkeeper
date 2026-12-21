@@ -14,6 +14,13 @@ export const CATEGORIES = [
 
 export const LOCATIONS = ['forrådskammer', 'køleskab', 'fryser', 'kælder', 'andet'] as const;
 
+/** The photos of a capture, in the order they are taken and shown: the item, its barcode, its date. */
+export const PHOTO_KINDS = ['front', 'barcode', 'date'] as const;
+
+/** Sorts a batch's photos as PHOTO_KINDS orders them. */
+export const byPhotoKind = (a: { kind: (typeof PHOTO_KINDS)[number] }, b: { kind: (typeof PHOTO_KINDS)[number] }) =>
+  PHOTO_KINDS.indexOf(a.kind) - PHOTO_KINDS.indexOf(b.kind);
+
 export const DATE_TYPES = ['best_before', 'use_by', 'none'] as const;
 
 /**

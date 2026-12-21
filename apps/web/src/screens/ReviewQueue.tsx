@@ -1,6 +1,6 @@
 // Tjek-kø: one batch at a time, the photo large, what was read, a quick fix of the date, Godkend.
 import { useCallback, useEffect, useState } from 'react';
-import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, type Item } from '@shelfkeeper/shared/web';
+import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, PHOTO_KIND_LABELS, type Item } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { ErrorBox } from '../components.tsx';
 import { href } from '../router.ts';
@@ -87,7 +87,7 @@ export function ReviewQueue() {
             <div className="segmented small" role="tablist">
               {current.photos.map((p, i) => (
                 <button type="button" key={p.id} role="tab" aria-checked={i === photo} onClick={() => setPhoto(i)}>
-                  {p.kind === 'front' ? 'Varen' : 'Datoen'}
+                  {PHOTO_KIND_LABELS[p.kind]}
                 </button>
               ))}
             </div>

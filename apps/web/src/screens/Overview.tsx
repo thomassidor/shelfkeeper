@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { monthOf, type Overview as OverviewData, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { ErrorBox, ProductRow, SettingsLink, MonthStrip, monthName } from '../components.tsx';
+import { ErrorBox, Logo, ProductRow, SettingsLink, MonthStrip, monthName } from '../components.tsx';
 import { href } from '../router.ts';
 import { InstallCard } from '../pwa.tsx';
 
@@ -54,6 +54,7 @@ export function Overview() {
   return (
     <>
       <header className="top">
+        <Logo />
         <h1>Overblik</h1>
         <a className="prep-chip" href={href.preparedness}>
           Beredskab{coverage !== undefined && <b>{coverage === null ? '?' : `${Math.floor(coverage * 100)}%`}</b>}
