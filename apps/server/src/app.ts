@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { ConsumeBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
 import { ZodError, type ZodType } from 'zod';
-import { checkRequest } from 'keeperkit/http';
+import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
@@ -52,11 +52,23 @@ export const publicUser = (u: User): PublicUser => ({
   disabled: Boolean(u.disabledAt),
 });
 
-/** keeperkit throws errors with an HTTP status and an English message; the API speaks Danish. */
+/** keeperkit's errors in Danish, by their code (the login name is the e-mail address here). */
 function userFailure(e: unknown): never {
-  const status = (e as { status?: number }).status;
-  if (status === 409) throw new ApiFailure(409, 'conflict', 'Der findes allerede en bruger med den e-mail');
-  if (status === 404) throw new ApiFailure(404, 'not_found', 'Brugeren findes ikke');
+  const { status, code, min, max } = e as { status?: number; code?: string; min?: number; max?: number };
+  const danish: Record<string, string> = {
+    no_user: 'Brugeren findes ikke',
+    login_taken: 'Der findes allerede en bruger med den e-mail',
+    login_missing: 'Brugeren mangler en e-mail',
+    bad_login: 'Det er ikke en gyldig e-mail',
+    name_missing: 'Skriv et navn',
+    name_too_long: `Et navn kan højst være ${max} tegn`,
+    bad_role: 'Ukendt rolle',
+    password_too_short: `Adgangskoden skal være mindst ${min} tegn`,
+    setup_expired: 'Koden er udløbet',
+  };
+  if (status && code && danish[code]) {
+    throw new ApiFailure(status, status === 409 ? 'conflict' : status === 404 ? 'not_found' : code, danish[code]);
+  }
   if (status === 400) throw new ApiFailure(400, 'invalid', 'Ugyldige data');
   throw e;
 }
@@ -89,6 +101,11 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     const refused = checkRequest(req.raw, { trustProxy: config.trustProxy });
     if (refused) return reply.status(403).send({ error: { code: 'cross_site', message: 'Forespørgsler fra andre sider afvises' } });
     req.user = users.fromRequest(req.raw);
+    // a session in use gets a fresh cookie once a day, so it lasts 90 days from the last visit
+    if (req.user && !req.user.mustSetPassword && !path.startsWith('/api/auth/')) {
+      const renewed = users.renewCookie(req.raw);
+      if (renewed) reply.header('set-cookie', renewed);
+    }
     if (!req.user && !PUBLIC_API.has(path)) {
       return reply.status(401).send({ error: { code: 'unauthorized', message: 'Du er ikke logget ind' } });
     }
@@ -102,8 +119,10 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     if (req.user?.role !== 'admin') throw new ApiFailure(403, 'forbidden', 'Kun for administratorer');
     return req.user;
   };
+  // the caller's address for the limiter: behind the proxy the one it wrote, never one the caller sent
+  const ipOf = (req: FastifyRequest) => limitKey(req.raw, { trustProxy: config.trustProxy });
   const tooMany = (req: FastifyRequest) => {
-    const wait = Math.ceil(limiter.wait(req.ip) / 1000);
+    const wait = Math.ceil(limiter.wait(ipOf(req)) / 1000);
     if (wait > 0) throw new ApiFailure(429, 'too_many_attempts', `For mange forkerte forsøg. Prøv igen om ${wait} s.`);
   };
 
@@ -114,10 +133,10 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     const body = parse(LoginBody, req.body);
     const user = await users.signInWithPassword(body.email, body.password);
     if (!user) {
-      limiter.fail(req.ip);
+      limiter.fail(ipOf(req));
       throw new ApiFailure(401, 'wrong_credentials', 'Forkert e-mail eller adgangskode');
     }
-    limiter.ok(req.ip);
+    limiter.ok(ipOf(req));
     reply.header('set-cookie', users.cookieFor(req.raw, user));
     return { user: publicUser(user) };
   });
@@ -127,10 +146,10 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
     tooMany(req);
     const user = await users.signInWithSetupCode(parse(SetupCodeBody, req.body).code);
     if (!user) {
-      limiter.fail(req.ip);
+      limiter.fail(ipOf(req));
       throw new ApiFailure(401, 'wrong_code', 'Koden er forkert eller udløbet');
     }
-    limiter.ok(req.ip);
+    limiter.ok(ipOf(req));
     reply.header('set-cookie', users.cookieFor(req.raw, user));
     return { user: publicUser(user) };
   });
@@ -138,9 +157,8 @@ export async function buildApp({ db, users, reader = null, config, logger = fals
   app.post('/api/auth/password', async (req, reply) => {
     const me = user(req);
     const { password } = parse(PasswordBody, req.body);
-    await users.setPassword(me.id, password).catch(userFailure);
-    const signedIn = me.login ? await users.signInWithPassword(me.login, password) : null;
-    if (!signedIn) throw new ApiFailure(500, 'server_error', 'Adgangskoden er gemt, men log ind igen');
+    // the new password ends every session of theirs, this one too: sign them in again
+    const signedIn = await users.setPassword(me.id, password).catch(userFailure);
     reply.header('set-cookie', users.cookieFor(req.raw, signedIn));
     return { user: publicUser(signedIn) };
   });
