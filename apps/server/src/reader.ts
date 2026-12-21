@@ -6,7 +6,7 @@
 import { Anthropic } from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
 import { createLlm, LlmError, type Llm } from 'keeperkit/llm';
-import { CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, type KnownProduct, type ReadResult } from '@shelfkeeper/shared';
+import { byPhotoKind, CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, type KnownProduct, type ReadResult } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
 import { items, photos } from './db/schema.ts';
 import { applyRead, audit, getItem } from './items.ts';
@@ -98,18 +98,25 @@ export class CaptureReader {
     // "Tilføj én mere" starts from a batch with a barcode: that product is known before reading.
     let known: KnownProduct | null = knownProduct(db, before.barcode);
 
+    // What the batch had before the reading stays: the barcode of the batch it was made from, and a
+    // count the person gave when saving ("Flere af den samme?"), which wins over a multipack on the photo.
+    const keep = (read: ReadResult): ReadResult => ({
+      ...read,
+      ...(before.barcode && !read.barcode ? { barcode: before.barcode } : {}),
+      ...(before.quantity > 1 ? { quantity: before.quantity } : {}),
+    });
     if (!llm) {
-      applyRead(db, itemId, failedRead('Aflæsning er ikke sat op', known), true);
+      applyRead(db, itemId, keep(failedRead('Aflæsning er ikke sat op', known)), true);
       return;
     }
     const rows = db.select().from(photos).where(eq(photos.item_id, itemId)).all();
-    rows.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'front' ? -1 : 1));
+    rows.sort(byPhotoKind);
     const images = await Promise.all(rows.map(async (p) => ({ mediaType: 'image/jpeg', data: (await readPhoto(dataDir, p.id)).toString('base64') })));
 
     let read: ReadResult;
     let failed = false;
     try {
-      const { system, prompt } = capturePrompt({ today, known, photos: images.length });
+      const { system, prompt } = capturePrompt({ today, known, photos: rows.map((p) => p.kind) });
       const answer = await llm.ask({ system, prompt, schema: CAPTURE_SCHEMA, images });
       audit(db, null, 'capture.read', itemId, { model: answer.model, usage: answer.usage, costUsd: answer.costUsd, tries: answer.tries });
       const raw = answer.data as { barcode?: string | null } | null;
@@ -123,8 +130,7 @@ export class CaptureReader {
       read = failedRead(err.code === 'not_signed_in' ? 'Aflæsning fejlede: Claude er ikke logget ind' : 'Aflæsning fejlede', known);
       failed = true;
     }
-    // A batch made from another one keeps that one's place.
-    applyRead(db, itemId, { ...read, ...(before.barcode && !read.barcode ? { barcode: before.barcode } : {}) }, failed);
+    applyRead(db, itemId, keep(read), failed);
   }
 }
 

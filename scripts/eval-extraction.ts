@@ -3,19 +3,22 @@
 //   ANTHROPIC_API_KEY=… npm run eval:extraction [-- <folder>]       (default fixtures/captures)
 //   SHELFKEEPER_READ_WITH=claude-code npm run eval:extraction       (on the claude CLI's own login)
 // The folder holds the photos and expected.json:
-//   [{ "files": ["tomater.jpg"] | ["front.jpg", "date.jpg"], "expiry_date": "2028-03-12" | null,
+//   [{ "files": ["tomater.jpg"] | ["front.jpg", "date.jpg"] | ["front.jpg", "barcode.jpg", "date.jpg"],
+//      "kinds": ["front", "date"] (what each photo shows, optional: by default the item, then its
+//      barcode if there are three, then its date), "expiry_date": "2028-03-12" | null,
 //      "name": "tomat" (a word the name must contain, optional), "category": "konserves" (optional) }]
 // Passing (milestone 2): at least 90 % of the dates right or flagged for review, and no wrong date
 // unflagged. Exit code 1 if not.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CAPTURE_SCHEMA, capturePrompt, interpretExtraction, todayIn, type ReadResult } from '@shelfkeeper/shared';
+import { CAPTURE_SCHEMA, capturePrompt, interpretExtraction, todayIn, type PhotoKind, type ReadResult } from '@shelfkeeper/shared';
 import { readPhoto, storePhoto } from '../apps/server/src/photos.ts';
 import { createReaderLlm } from '../apps/server/src/reader.ts';
 
 interface Case {
   files: string[];
+  kinds?: PhotoKind[];
   expiry_date: string | null;
   name?: string;
   category?: string;
@@ -49,7 +52,8 @@ for (const c of cases) {
       const stored = await storePhoto(work, readFileSync(join(dir, f)));
       images.push({ mediaType: 'image/jpeg', data: (await readPhoto(work, stored.id)).toString('base64') });
     }
-    const { system, prompt } = capturePrompt({ today, photos: images.length });
+    const kinds = c.kinds ?? (['front', 'barcode', 'date'] as const).filter((k) => c.files.length === 3 || k !== 'barcode').slice(0, c.files.length);
+    const { system, prompt } = capturePrompt({ today, photos: kinds });
     const answer = await llm.ask({ system, prompt, schema: CAPTURE_SCHEMA, images });
     cost += answer.costUsd;
     read = interpretExtraction(answer.data, today);

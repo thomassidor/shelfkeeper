@@ -1,9 +1,12 @@
 // The shapes the API and the AI reading share. The server validates with them; the web app uses
 // the inferred types.
 import { z } from 'zod';
-import { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, SUPPLY_GROUPS } from './constants.ts';
+import { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, PHOTO_KINDS, SUPPLY_GROUPS } from './constants.ts';
 
-export { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, SUPPLY_GROUPS };
+export { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, PHOTO_KINDS, SUPPLY_GROUPS };
+
+export const PhotoKind = z.enum(PHOTO_KINDS);
+export type PhotoKind = z.infer<typeof PhotoKind>;
 
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
@@ -104,6 +107,25 @@ export const PushSubscriptionBody = z.object({
 });
 export const PushEndpointBody = z.object({ endpoint: z.string().max(1000) });
 
+/** The fields that come with the photos of a capture (multipart, so all text). */
+export const CaptureFields = z.object({
+  /** The batch this is one more of ("Tilføj én mere"). */
+  like: z.string().max(64).optional(),
+  /** "Flere af den samme?" on the phone. */
+  quantity: z.coerce.number().int().min(1).max(99).optional(),
+  /** With several date photos (one product, several dates): how many of each, "2,1,3". */
+  quantities: z
+    .string()
+    .regex(/^\d{1,2}(,\d{1,2})*$/)
+    .transform((s) => s.split(',').map(Number))
+    .refine((l) => l.every((n) => n >= 1), 'Antal skal være mindst 1')
+    .optional(),
+  location: Location.optional(),
+});
+
+/** Date photos in one capture: one product with this many dates at most. */
+export const MAX_DATES = 10;
+
 export const SetupCodeBody = z.object({ code: z.string().trim().min(4, 'Skriv engangskoden').max(64) });
 
 export const PasswordBody = z.object({
@@ -148,8 +170,8 @@ export const Item = z.object({
   review_reason: z.string().nullable(),
   ai_confidence: z.number().nullable(),
   capture_status: z.enum(['reading', 'failed']).nullable(),
-  /** Photos of the batch, newest first (front, then date). */
-  photos: z.array(z.object({ id: z.string(), kind: z.enum(['front', 'date']) })),
+  /** Photos of the batch: the item, its barcode, its date (as many as were taken). */
+  photos: z.array(z.object({ id: z.string(), kind: PhotoKind })),
   created_by: z.number().int().nullable(),
   created_at: z.string(),
   updated_at: z.string(),

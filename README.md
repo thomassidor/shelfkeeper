@@ -16,10 +16,13 @@ notifications (M3), and backups, CSV export and a print page (M4) come next.
 
 ## Screens
 
-- **+**: opens the camera. One photo, or two when the date is somewhere else on the package
-  ("Står datoen på samme billede?"). The card shows "Aflæser …" while Claude reads it, and you can
-  photograph the next item straight away. A barcode it has seen before fills in the product, so
-  only the date is read.
+- **+**: a guided camera in the app, three steps with a frame to aim at: the front, the barcode,
+  the date (the last two can be skipped when they are on a photo already taken). Several of the
+  same product with different dates: "+ Endnu en dato" repeats the date step, and each date
+  becomes its own batch. Then **Gemt**: how many of each and where they stand, and "Tag den næste
+  vare". The card shows "Aflæser …" while Claude reads it. A barcode it has seen before fills in
+  the product, so only the date is read. Where the camera can't open in the page, the shutter
+  uses the phone's own camera; a short intro explains the steps the first time.
 - **Tjek-kø**: what needs a person, one at a time: the photo large, what was read, the date to
   fix, **Godkend**.
 - **Overblik**: this month and the next five on top (how many batches run out in each; tap a month

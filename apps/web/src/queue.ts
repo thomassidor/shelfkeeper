@@ -4,7 +4,13 @@
 export interface Pending {
   id: string;
   front: Blob | null;
-  date: Blob | null;
+  barcode?: Blob | null;
+  /** Kept by versions before several dates; read as `dates`. */
+  date?: Blob | null;
+  /** One product, several dates: a batch for each. */
+  dates?: Blob[];
+  quantities?: number[];
+  location?: string;
   like?: string;
   likeName?: string;
   created: string;

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { checklist, ConsumeBody, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
+import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
 import { ZodError, type ZodType } from 'zod';
 import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
@@ -82,8 +82,9 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
   const limiter = createLoginLimiter();
 
   app.decorateRequest('user', null);
-  // Two photos of at most ~1600 px from the phone; the raw camera file if the browser couldn't shrink it.
-  await app.register(multipart, { limits: { files: 2, fileSize: 15_000_000, fields: 5 } });
+  // The photos of the item, its barcode and up to MAX_DATES dates, at most ~1600 px from the phone;
+  // the raw camera file if the browser couldn't shrink it.
+  await app.register(multipart, { limits: { files: 2 + MAX_DATES, fileSize: 15_000_000, fields: 6 } });
 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ApiFailure) return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
@@ -223,34 +224,56 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
     reply.status(201).send({ item: duplicateItem(db, user(req).id, req.params.id) }),
   );
 
-  // Photos: "+" on the phone. The batch is saved at once and read in the background (202).
+  // Photos: "+" on the phone. The batch is saved at once and read in the background (202). One
+  // product with several dates sends several date photos: a batch for each, all with the photos of
+  // the item and its barcode.
   app.post('/api/captures', async (req, reply) => {
     const me = user(req);
-    const files: { kind: 'front' | 'date'; buffer: Buffer }[] = [];
-    let like: string | undefined;
+    const shared: { kind: 'front' | 'barcode'; buffer: Buffer }[] = [];
+    const dates: Buffer[] = [];
+    const fields: Record<string, string> = {};
     for await (const part of req.parts()) {
       if (part.type === 'file') {
-        if (part.fieldname !== 'front' && part.fieldname !== 'date') throw new ApiFailure(400, 'invalid', 'Ukendt billedfelt');
+        const kind = part.fieldname as PhotoKind;
+        if (!PHOTO_KINDS.includes(kind) || (kind !== 'date' && shared.some((f) => f.kind === kind))) throw new ApiFailure(400, 'invalid', 'Ukendt billedfelt');
+        if (kind === 'date' && dates.length === MAX_DATES) throw new ApiFailure(400, 'invalid', `Højst ${MAX_DATES} datoer ad gangen`);
         const buffer = await part.toBuffer();
         if (part.file.truncated) throw new ApiFailure(413, 'too_large', 'Billedet er for stort');
-        files.push({ kind: part.fieldname, buffer });
-      } else if (part.fieldname === 'like') {
-        like = String(part.value);
+        if (kind === 'date') dates.push(buffer);
+        else shared.push({ kind, buffer });
+      } else if (['like', 'quantity', 'quantities', 'location'].includes(part.fieldname)) {
+        fields[part.fieldname] = String(part.value);
       }
     }
+    const { like, quantity, quantities, location } = CaptureFields.parse(fields);
     // "Tilføj én mere" knows the product already: a photo of the date is enough.
     const source = like ? getItem(db, like) : null;
-    if (!files.length || (!source && !files.some((f) => f.kind === 'front'))) throw new ApiFailure(400, 'invalid', 'Der mangler et billede af varen');
-    const stored = [];
+    if ((!shared.length && !dates.length) || (!source && !shared.some((f) => f.kind === 'front'))) throw new ApiFailure(400, 'invalid', 'Der mangler et billede af varen');
+    if (quantities && quantities.length !== Math.max(1, dates.length)) throw new ApiFailure(400, 'invalid', 'Antallet passer ikke til datoerne');
+    const batches = dates.length ? dates.map((date, i) => ({ date, quantity: quantities?.[i] ?? quantity })) : [{ date: null, quantity: quantities?.[0] ?? quantity }];
+
+    const stored: { id: string; path: string }[] = [];
+    const store = async (buffer: Buffer) => {
+      const p = await storePhoto(config.dataDir, buffer);
+      stored.push(p);
+      return p;
+    };
+    const photosOf: { id: string; path: string; kind: PhotoKind }[][] = [];
     try {
-      for (const f of files) stored.push({ ...(await storePhoto(config.dataDir, f.buffer)), kind: f.kind });
+      for (const b of batches) {
+        const list = [];
+        for (const f of shared) list.push({ ...(await store(f.buffer)), kind: f.kind });
+        if (b.date) list.push({ ...(await store(b.date)), kind: 'date' as const });
+        photosOf.push(list);
+      }
     } catch (e) {
       await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
       throw e;
     }
-    const item = createCaptureItem(db, me.id, getSettings(db).default_location, stored, source);
-    reader?.enqueue(item.id);
-    return reply.status(202).send({ itemId: item.id, item });
+    const defaultLocation = getSettings(db).default_location;
+    const made = batches.map((b, i) => createCaptureItem(db, me.id, photosOf[i]!, { defaultLocation, like: source, location, quantity: b.quantity }));
+    for (const item of made) reader?.enqueue(item.id);
+    return reply.status(202).send({ itemId: made[0]!.id, itemIds: made.map((i) => i.id), item: made[0] });
   });
 
   app.get<{ Params: { itemId: string } }>('/api/captures/:itemId', async (req) => {

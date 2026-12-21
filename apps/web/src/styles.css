@@ -55,6 +55,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .top { display: flex; align-items: center; gap: 8px; min-height: 56px; margin-bottom: 8px; }
 .top h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .logo { width: 36px; height: 36px; flex: none; margin-right: 2px; }
 .top .gear { margin-left: auto; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--muted); }
 .top .gear svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .back { font-size: 34px; line-height: 1; text-decoration: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; margin-left: -12px; color: var(--ink); }
@@ -223,7 +224,6 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 .sheet .pick code { font: 700 18px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; }
 .sheet .pick span { font-size: 14px; font-weight: 500; color: var(--muted); white-space: normal; }
 .sheet-links { display: flex; justify-content: space-between; }
-.sending { position: fixed; z-index: 30; inset: auto 16px calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); padding: 12px 16px; border-radius: var(--radius); background: var(--ink); color: var(--bg); text-align: center; }
 
 /* Thumbnails: photos on the batch's page and in the review queue. */
 .thumb { flex: none; width: 56px; height: 56px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 700; font-size: 18px; background: var(--line); color: var(--ink); }
@@ -277,3 +277,74 @@ img.thumb { object-fit: cover; }
 .install-card p { font-size: 14px; color: var(--muted); }
 .install-card .link { justify-self: start; }
 .install-steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 15px; }
+
+/* "+": the guided camera (dark, whatever the theme: it frames a photo) and its pages. */
+.camera {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  background: #0e0f0d; color: #ecebe6; --cam-muted: #a3a69c; --cam-link: #8cc79b;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.camera button { font: inherit; }
+.camera-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 8px 0; }
+.camera-icon { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; color: #ecebe6; display: grid; place-items: center; }
+.camera-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.camera-link { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--cam-link); font-size: 15px; font-weight: 600; }
+.camera-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.camera-steps li { padding: 5px 10px; border-radius: 999px; border: 1px solid #4a4d46; color: var(--cam-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.camera-steps li[aria-current='step'] { background: #ecebe6; border-color: #ecebe6; color: #141513; font-weight: 700; }
+.camera-text { padding: 12px 20px 12px; }
+.camera-text h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.camera-text p { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--cam-muted); }
+.viewfinder { position: relative; flex: 1; min-height: 0; background: #33342f; overflow: hidden; }
+.viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.viewfinder-off { position: absolute; inset: auto 24px 45% 24px; text-align: center; color: var(--cam-muted); font-size: 15px; }
+.aim { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); border-radius: 14px; border: 2px solid #ecebe6; box-shadow: 0 0 0 100vmax rgb(14 15 13 / 0.35); }
+.aim-front { width: 66%; height: 64%; }
+.aim-barcode { width: 66%; height: 24%; border-color: var(--cam-link); }
+.aim-date { width: 80%; height: 18%; border-color: #f2c14e; }
+.aim-line { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #e0794f; opacity: 0.85; }
+.aim-label { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgb(14 15 13 / 0.75); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 0.25s ease-out; pointer-events: none; }
+@keyframes flash { from { opacity: 0.7; } to { opacity: 0; } }
+.camera-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 16px 24px 8px; }
+.camera-shots { display: flex; }
+.camera-shots img { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; border: 2px solid #0e0f0d; margin-right: -14px; }
+.shutter { width: 78px; height: 78px; min-height: 0; padding: 0; border-radius: 50%; border: 4px solid #ecebe6; background: transparent; display: grid; place-items: center; }
+.shutter span { width: 62px; height: 62px; border-radius: 50%; background: #ecebe6; transition: transform 0.1s; }
+.shutter:active span { transform: scale(0.92); }
+.camera .library { justify-self: end; }
+.camera-skips { display: flex; justify-content: space-between; min-height: 52px; padding: 0 8px 8px; }
+
+.capture-page {
+  position: fixed; inset: 0; z-index: 40; overflow-y: auto; background: var(--bg); color: var(--ink);
+  display: flex; flex-direction: column; gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 20px);
+}
+.capture-page h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.capture-page h2 { font-size: 16px; font-weight: 600; }
+.capture-page .muted { color: var(--muted); font-size: 15px; line-height: 1.45; }
+.capture-page .muted.small { font-size: 14px; }
+.capture-head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.capture-head .close { margin-left: auto; width: 44px; padding: 0; border: 0; background: transparent; }
+.capture-head .close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.capture-head .run { margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.saved-mark { width: 36px; height: 36px; border-radius: 18px; background: var(--band-later); display: grid; place-items: center; }
+.saved-mark svg { width: 20px; height: 20px; fill: none; stroke: var(--band-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.capture-foot { margin-top: auto; display: grid; gap: 10px; }
+.capture-foot button { min-height: 52px; font-size: 17px; }
+.intro-steps { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.intro-steps li { display: flex; gap: 16px; align-items: center; padding: 14px 16px; }
+.intro-steps li + li { border-top: 1px solid var(--line); }
+.intro-steps b { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; width: 30px; }
+.intro-steps strong { display: block; font-size: 17px; font-weight: 600; }
+.intro-steps span { display: block; font-size: 14px; color: var(--muted); line-height: 1.4; }
+.saved-card { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.saved-shots { display: flex; gap: 6px; flex: none; }
+.saved-shots img, .saved-date img { width: 52px; height: 68px; object-fit: cover; border-radius: 8px; background: var(--line); }
+.saved-card .muted { font-size: 14px; }
+.saved-dates { display: grid; gap: 8px; }
+.saved-date { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.saved-date .stepper { margin-left: auto; }
+.saved-date .remove { min-height: 44px; font-size: 14px; }
+.saved-dates .another { min-height: 48px; border-style: dashed; }
+.saved-place { display: grid; gap: 8px; }

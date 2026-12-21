@@ -3,7 +3,7 @@
 // model; the server's reader calls it.
 import { z } from 'zod';
 import { reviewReasons, normalizeExpiry, daysBetween } from './dates.ts';
-import { CaptureExtraction, IsoDate, SupplyGroup, type Category, type DatePrecision, type DateType } from './schemas.ts';
+import { CaptureExtraction, IsoDate, SupplyGroup, type Category, type DatePrecision, type DateType, type PhotoKind } from './schemas.ts';
 
 /**
  * The JSON schema the model answers in (structured output), from the zod schema. Structured output
@@ -136,7 +136,7 @@ export function interpretExtraction(raw: unknown, today: string, known?: KnownPr
 }
 
 /** The instructions for reading a package. Danish and Nordic date formats, and what not to mistake for one. */
-export function capturePrompt(options: { today: string; known?: KnownProduct | null; photos: number }): { system: string; prompt: string } {
+export function capturePrompt(options: { today: string; known?: KnownProduct | null; photos: PhotoKind[] }): { system: string; prompt: string } {
   const system = `Du aflæser madvarer fra fotos til en dansk husstands forrådsliste. Svar kun med det angivne JSON-format.
 
 Produkt:
@@ -159,7 +159,7 @@ Dato:
 confidence: product og date mellem 0 og 1: hvor sikker du er på hhv. produktet og datoen. Vær ærlig: lav sikkerhed sender varen til en person, der tjekker den; en forkert dato med høj sikkerhed er det værste.
 notes: kort bemærkning, hvis noget er usikkert, ellers null.`;
   const parts = [`I dag er ${options.today}.`];
-  parts.push(options.photos > 1 ? 'Billede 1 viser varen, billede 2 viser datoen.' : 'Billedet viser varen; datoen står måske på samme billede.');
+  parts.push(photoLayout(options.photos));
   if (options.known) {
     const k = options.known;
     parts.push(
@@ -167,4 +167,16 @@ notes: kort bemærkning, hvis noget er usikkert, ellers null.`;
     );
   }
   return { system, prompt: parts.join('\n') };
+}
+
+const SHOWS: Record<PhotoKind, string> = { front: 'varen', barcode: 'stregkoden', date: 'datoen' };
+
+/** Which photo shows what, and where to look for what has no photo of its own. */
+export function photoLayout(kinds: PhotoKind[]): string {
+  const lines =
+    kinds.length === 1 ? [`Billedet viser ${SHOWS[kinds[0]!]}.`] : [kinds.map((k, i) => `billede ${i + 1} viser ${SHOWS[k]}`).join(', ') + '.'];
+  lines[0] = lines[0]!.charAt(0).toUpperCase() + lines[0]!.slice(1);
+  const elsewhere = (['barcode', 'date'] as const).filter((k) => !kinds.includes(k)).map((k) => SHOWS[k]);
+  if (elsewhere.length) lines.push(`${elsewhere.join(' og ').replace(/^./, (c) => c.toUpperCase())} står måske på ${kinds.length === 1 ? 'samme billede' : 'et af billederne'}.`);
+  return lines.join(' ');
 }
