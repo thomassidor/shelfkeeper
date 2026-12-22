@@ -46,6 +46,32 @@ const PUBLIC_API = new Set(['/api/auth/login', '/api/auth/setup', '/api/health']
 // While a user signed in with a setup code still has to choose a password, these are all they may use.
 const SETUP_API = new Set(['/api/me', '/api/auth/password', '/api/auth/logout']);
 
+/**
+ * Sent with every answer. The app loads everything from its own address, so the policy allows only
+ * that, and what the camera needs: `blob:` for the photos just taken, `mediastream:` for the
+ * viewfinder (Safari). Installed apps keep index.html with the headers it came with, so a change
+ * here also needs a new number in the comment in apps/web/index.html.
+ */
+export const SECURITY_HEADERS = {
+  'content-security-policy': [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' blob:",
+    "media-src 'self' blob: mediastream:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "form-action 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'x-content-type-options': 'nosniff',
+  // not no-referrer: that can make a browser send "Origin: null", which checkRequest refuses
+  'referrer-policy': 'same-origin',
+};
+
 export const publicUser = (u: User): PublicUser => ({
   id: u.id,
   name: u.name,
@@ -86,6 +112,10 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
   const limiter = createLoginLimiter();
 
   app.decorateRequest('user', null);
+  // First of the hooks, so refusals and errors carry the headers too.
+  app.addHook('onRequest', async (_req, reply) => {
+    reply.headers(SECURITY_HEADERS);
+  });
   // The photos of the item, its barcode and up to MAX_DATES dates, at most ~1600 px from the phone;
   // the raw camera file if the browser couldn't shrink it.
   await app.register(multipart, { limits: { files: 2 + MAX_DATES, fileSize: 15_000_000, fields: 6 } });
