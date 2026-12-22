@@ -1,17 +1,25 @@
-# Shelfkeeper on any Docker host. Copy to compose.yaml, fill in .env (see .env.example) and run
-# `docker compose up -d`. Put it behind HTTPS (a reverse proxy or a tunnel): the camera, the
-# service worker and push need it on the iPhone.
+# Shelfkeeper on its own, for when HTTPS comes from somewhere else: Tailscale, a tunnel or a reverse
+# proxy you already have (docs/other-setups.md). With a domain and nothing in front of it yet, use
+# compose.yaml instead: that one brings its own HTTPS.
+# Save it as compose.yaml and run `docker compose up -d`. The app is then on
+# http://localhost:4323, for this machine only, and that is where the proxy sends its requests.
 services:
   shelfkeeper:
     image: ghcr.io/thomassidor/shelfkeeper:latest
     restart: unless-stopped
     ports:
       - "127.0.0.1:4323:4323"
-    env_file: .env
+    # Settings, if you want any (none is needed): a .env file next to this one, see .env.example.
+    # env_file: .env
     environment:
       SHELFKEEPER_TRUST_PROXY: "1"
     volumes:
-      - ./data:/data
+      # A folder instead, such as ./data:/data, must belong to the user in the container:
+      # mkdir data && sudo chown 1000:1000 data
+      - shelfkeeper-data:/data
     read_only: true
     tmpfs:
       - /tmp
+
+volumes:
+  shelfkeeper-data:

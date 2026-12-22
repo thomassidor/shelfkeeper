@@ -11,8 +11,10 @@ and SQLite) serves the API and the built React app; it runs in Docker behind HTT
 | Folder | What |
 | --- | --- |
 | `packages/shared/` | Zod schemas, date logic (`dates.ts`), batches grouped into products and the countdown (`grouping.ts`), reading a photo's answer and the prompt (`extraction.ts`), the family's preparedness targets against the stock and the checklist (`preparedness.ts`, after kriseinformation.dk), what the notifications say and when (`notifications.ts`), Danish labels. Used by both apps. `@shelfkeeper/shared/web` is the zod-free entry for the browser. |
-| `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies, the limit on guessing), photos (`src/photos.ts`), the background reader (`src/reader.ts`), barcode memory (`src/products.ts`), web push (`src/push.ts`), the daily and weekly notifications and the nightly backup (`src/jobs.ts`, `src/backup.ts`). |
+| `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies, the limit on guessing), photos (`src/photos.ts`), the background reader (`src/reader.ts`), which key it reads with (`src/reading.ts`), the keys the server keeps (`src/keys.ts`), the check of the settings at start (`src/config.ts`, `src/problem.ts`), barcode memory (`src/products.ts`), web push (`src/push.ts`), the daily and weekly notifications and the nightly backup (`src/jobs.ts`, `src/backup.ts`). |
 | `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`, what they share in `src/components.tsx`, the look in `src/styles.css` (Space Grotesk in `public/fonts/`), the service worker in `src/sw.ts` (offline and push; production builds only), the guided camera for "+" in `src/camera.tsx` (and its steps and "Gemt" in `src/capture.tsx`), the offline photo queue in `src/queue.ts`. Icons: `node scripts/icons.ts` makes the PNGs from `public/icon.svg`. |
+| `compose.yaml`, `compose.example.yaml` | The setup in the README (the app with Caddy for HTTPS), and the app alone for docs/other-setups.md. `scripts/setup-check.sh` does what the README says with real containers, in CI: change them together. |
+| `docs/` | `other-setups.md`, `settings.md` (every setting), and the screenshots. |
 | `website/` | The project's one-page website (plain HTML and CSS, the app's look), built by `build.ts` with the screenshots in `docs/images/`; see its README. Public: no household's data in the pictures, no host in the repo. |
 
 ## Commands
@@ -24,7 +26,8 @@ npm run check          # type-check and all tests: what CI runs
 npm run build          # the web app into apps/web/dist
 npm run db:generate -- --name <what>   # after changing apps/server/src/db/schema.ts
 npm run user:setup-code -- <login>     # a new one-time code for a local user (forgot the password)
-npm run push:keys                      # a pair of VAPID keys for web push
+npm run restore [-- <yyyy-mm-dd>]      # put a nightly backup back (the app stopped); no date: list them
+npm run push:keys                      # a pair of VAPID keys, to choose them yourself (the server makes its own)
 npm run site                           # the website on :4380 (npm run deploy:website publishes it)
 npm run eval:extraction [-- <folder>]  # how well photos are read (needs ANTHROPIC_API_KEY or SHELFKEEPER_READ_WITH=claude-code; fixtures/captures/)
 ```
@@ -41,8 +44,11 @@ type-checks.
 - Date logic and the parsing of AI answers need tests: that is where the bugs hide.
 - Errors leave the API as `{ error: { code, message } }` with a Danish `message`.
 - Best-before dates are never "throw it out": the UI says "Overskredet bedst før – tjek varen".
-- Secrets only in `.env` (never committed); every new setting gets a line in `.env.example`.
+- Secrets only in `.env` (never committed) or `keys.json` in the data folder; every new setting gets a line in `.env.example`
+  and in `docs/settings.md`.
 - Sign-in and LLM calls use [keeperkit](https://github.com/thomassidor/keeperkit), shared with the
   other keeper apps. Improve it there rather than working around it here.
 - This repo is public: no names, addresses, domains or other details of a particular household or
   server.
+- A new installation needs no settings: a default, a key the server makes, or a question in the app.
+  What stops the start is a `SetupProblem` that says what to do, never a stack trace.

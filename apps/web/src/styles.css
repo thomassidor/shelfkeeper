@@ -153,7 +153,7 @@ label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(-
 label > input, label > select { font-weight: 400; color: var(--ink); }
 fieldset { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0; display: grid; gap: 10px; }
 legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px; }
-.hint { font-size: 13px; color: var(--muted); }
+.hint { font-size: 13px; font-weight: 400; color: var(--muted); }
 .form-error { color: var(--bad); font-weight: 600; }
 
 .item-form { display: grid; gap: 14px; }
