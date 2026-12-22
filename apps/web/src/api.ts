@@ -1,5 +1,6 @@
 // The server's JSON API. Errors arrive as { error: { code, message } } with a Danish message.
 import type { ChecklistSection, Item, ItemCreate, ItemPatch, Overview, PreparednessReport, PublicUser, Settings } from '@shelfkeeper/shared/web';
+import { API_CACHE, PHOTO_CACHE } from './offline-caches.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -36,7 +37,7 @@ function setOffline(since: string | null) {
 /** Signing out: nothing of the household stays in the phone's offline store. */
 export async function forgetOfflineData(): Promise<void> {
   if (!('caches' in window)) return;
-  await Promise.all(['shelfkeeper-api', 'shelfkeeper-photos'].map((c) => caches.delete(c)));
+  await Promise.all([API_CACHE, PHOTO_CACHE].map((c) => caches.delete(c)));
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
