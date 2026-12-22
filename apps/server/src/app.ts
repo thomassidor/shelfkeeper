@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type Item, type PublicUser } from '@shelfkeeper/shared';
+import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, ReadingBody, isTimeZone, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type Item, type PublicUser } from '@shelfkeeper/shared';
 import { z, ZodError, type ZodType } from 'zod';
 import { checkRequest } from 'keeperkit/http';
-import type { SignInLimit, User, Users } from './auth.ts';
+import { FIRST_ADMIN, type SignInLimit, type User, type Users } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { ApiFailure } from './errors.ts';
@@ -15,9 +15,10 @@ import { buildOverview, consumeItem, createCaptureItem, createItem, discardItem,
 import { readPhoto, removePhoto, storePhoto } from './photos.ts';
 import type { CaptureReader } from './reader.ts';
 import type { Push } from './push.ts';
+import type { Reading } from './reading.ts';
 import { eq } from 'drizzle-orm';
 import { photos as photosTable } from './db/schema.ts';
-import { getSettings, updateSettings } from './settings.ts';
+import { getSettings, timeZoneOf, updateSettings } from './settings.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -32,9 +33,11 @@ export interface AppOptions {
   signIns: SignInLimit;
   /** Reads captures in the background; without one, captures stay "reading" (tests). */
   reader?: CaptureReader | null;
+  /** The key that reads the photos, for Indstillinger. */
+  reading?: Reading | null;
   /** Web push; without one (or without VAPID keys) push is off. */
   push?: Push | null;
-  config: Pick<Config, 'webDir' | 'trustProxy' | 'timeZone' | 'dataDir'>;
+  config: Pick<Config, 'webDir' | 'trustProxy' | 'timeZone' | 'dataDir'> & Partial<Pick<Config, 'adminLogin'>>;
   logger?: boolean;
   /** For tests: a fixed "today". */
   today?: () => string;
@@ -44,7 +47,7 @@ export interface AppOptions {
 z.config(z.locales.da());
 
 const parse = <T extends ZodType>(schema: T, value: unknown) => schema.parse(value ?? {}) as ReturnType<T['parse']>;
-const PUBLIC_API = new Set(['/api/auth/login', '/api/auth/setup', '/api/health']);
+const PUBLIC_API = new Set(['/api/auth/login', '/api/auth/setup', '/api/auth/state', '/api/health']);
 // While a user signed in with a setup code still has to choose a password, these are all they may use.
 const SETUP_API = new Set(['/api/me', '/api/auth/password', '/api/auth/logout']);
 
@@ -74,7 +77,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'same-origin',
 };
 
-const publicUser = (u: User): PublicUser => ({
+const toPublic = (u: User): Omit<PublicUser, 'mustChooseLogin'> => ({
   id: u.id,
   name: u.name,
   login: u.login,
@@ -108,9 +111,14 @@ function userFailure(e: unknown): never {
   throw e;
 }
 
-export async function buildApp({ db, users, signIns, reader = null, push = null, config, logger = false, today }: AppOptions) {
+export async function buildApp({ db, users, signIns, reader = null, reading = null, push = null, config, logger = false, today }: AppOptions) {
   const app = Fastify({ logger, trustProxy: config.trustProxy, bodyLimit: 1_000_000 });
-  const todayNow = today ?? (() => todayIn(config.timeZone));
+  const todayNow = today ?? (() => todayIn(timeZoneOf(db, config.timeZone)));
+  // The first admin has a stand-in for a login until they choose their own, unless SHELFKEEPER_ADMIN names it.
+  const mustChooseLogin = (u: User) => !config.adminLogin && u.role === 'admin' && !u.hasPassword && u.login === FIRST_ADMIN;
+  const publicUser = (u: User): PublicUser => ({ ...toPublic(u), mustChooseLogin: mustChooseLogin(u) });
+  /** A new installation: no admin has a password yet, so only the setup code in the log signs in. */
+  const isNew = () => !users.list().some((u) => u.role === 'admin' && u.hasPassword);
 
   app.decorateRequest('user', null);
   // First of the hooks, so refusals and errors carry the headers too.
@@ -174,7 +182,11 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
     return { user: publicUser(who) };
   };
 
-  app.get('/api/health', async () => ({ ok: true }));
+  // asked every half minute by Docker: not in the log
+  app.get('/api/health', { logLevel: 'warn' }, async () => ({ ok: true }));
+
+  // For the sign-in page: on a new installation it asks for the setup code first.
+  app.get('/api/auth/state', async () => ({ isNew: isNew() }));
 
   app.post('/api/auth/login', async (req, reply) => {
     const { email, password } = parse(LoginBody, req.body);
@@ -191,9 +203,19 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
 
   app.post('/api/auth/password', async (req, reply) => {
     const me = user(req);
-    const { password } = parse(PasswordBody, req.body);
+    const { password, login, timeZone } = parse(PasswordBody, req.body);
+    const first = isNew() && me.role === 'admin';
+    if (mustChooseLogin(me)) {
+      if (!login) throw new ApiFailure(400, 'invalid', 'Skriv din e-mail');
+      try {
+        users.update(me.id, { login });
+      } catch (e) {
+        userFailure(e);
+      }
+    }
     // the new password ends every session of theirs, this one too: sign them in again
     const signedIn = await users.setPassword(me.id, password).catch(userFailure);
+    if (first && timeZone && isTimeZone(timeZone) && !getSettings(db).time_zone) updateSettings(db, { time_zone: timeZone });
     reply.header('set-cookie', users.cookieFor(req.raw, signedIn));
     return { user: publicUser(signedIn) };
   });
@@ -367,8 +389,34 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
     return r;
   });
 
-  app.get('/api/settings', async () => ({ settings: getSettings(db) }));
-  app.patch('/api/settings', async (req) => ({ settings: updateSettings(db, parse(SettingsPatch, req.body)) }));
+  // timeZone: the one in use; it can't be chosen in the app when the server sets TZ.
+  const settingsAnswer = () => ({ settings: getSettings(db), timeZone: timeZoneOf(db, config.timeZone), timeZoneFixed: Boolean(config.timeZone) });
+  app.get('/api/settings', async () => settingsAnswer());
+  app.patch('/api/settings', async (req) => {
+    updateSettings(db, parse(SettingsPatch, req.body));
+    return settingsAnswer();
+  });
+
+  // What reads the photos: whether there is a key and where it is from, never the key.
+  const theReading = () => {
+    if (!reading) throw new ApiFailure(404, 'not_found', 'Findes ikke');
+    return reading;
+  };
+  app.get('/api/reading', async (req) => {
+    admin(req);
+    return theReading().state();
+  });
+  app.put('/api/reading', async (req) => {
+    const by = admin(req);
+    await theReading().set(parse(ReadingBody, req.body).key, (msg) => app.log.warn(msg));
+    app.log.info(`Photos are now read with the key user ${by.id} entered (${theReading().state().with}).`);
+    return theReading().state();
+  });
+  app.delete('/api/reading', async (req) => {
+    admin(req);
+    theReading().forget();
+    return theReading().state();
+  });
 
   app.all('/api/*', async () => {
     throw new ApiFailure(404, 'not_found', 'Findes ikke');

@@ -25,7 +25,12 @@ jobs:
       - run: docker build -t shelfkeeper .
       - name: Starts read-only as another uid and is healthy
         run: |
+          mkdir "$RUNNER_TEMP/data" && sudo chown 10370:10370 "$RUNNER_TEMP/data"
           docker run -d --name sk --read-only --tmpfs /tmp --user 10370:10370 -v "$RUNNER_TEMP/data:/data" -p 4323:4323 shelfkeeper
-          sudo chown 10370:10370 "$RUNNER_TEMP/data" || true
           for i in $(seq 30); do curl -fsS http://127.0.0.1:4323/api/health && exit 0; sleep 1; done
           docker logs sk; exit 1
+      - name: The README's setup, with Docker Compose
+        run: |
+          docker rm -f sk
+          docker tag shelfkeeper ghcr.io/thomassidor/shelfkeeper:latest
+          scripts/setup-check.sh

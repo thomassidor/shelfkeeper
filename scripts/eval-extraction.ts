@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CAPTURE_SCHEMA, capturePrompt, interpretExtraction, todayIn, type PhotoKind, type ReadResult } from '@shelfkeeper/shared';
 import { readPhoto, storePhoto } from '../apps/server/src/photos.ts';
-import { createReaderLlm } from '../apps/server/src/reader.ts';
+import { llmFromEnv } from '../apps/server/src/reading.ts';
 
 interface Case {
   files: string[];
@@ -26,7 +26,7 @@ interface Case {
 
 const dir = resolve(process.argv[2] || 'fixtures/captures');
 const cases = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Case[];
-const llm = createReaderLlm();
+const llm = llmFromEnv();
 if (!llm) {
   console.error('Set ANTHROPIC_API_KEY, or SHELFKEEPER_READ_WITH=claude-code (and SHELFKEEPER_MODEL to try another model).');
   process.exit(2);

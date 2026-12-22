@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { pruneBackups, takeBackup, type BackupOptions } from '../src/backup.ts';
+import { listBackups, pruneBackups, restoreBackup, takeBackup, type BackupOptions } from '../src/backup.ts';
 import { openDb, type Db } from '../src/db/index.ts';
 import { items } from '../src/db/schema.ts';
 import { Jobs } from '../src/jobs.ts';
@@ -104,5 +104,69 @@ describe('the nightly backup', () => {
     const jobs = new Jobs({ db, push: new Push(db, null), timeZone: 'UTC', backup: { ...o, keep: 0 } });
     await jobs.tick(new Date('2026-12-21T04:00:00Z'));
     expect(existsSync(o.dir)).toBe(false);
+  });
+});
+
+describe('putting a backup back', () => {
+  const names = (file: string) => {
+    const d = new Database(file, { readonly: true });
+    try {
+      return d.prepare('SELECT name FROM items ORDER BY name').all().map((r) => (r as { name: string }).name);
+    } finally {
+      d.close();
+    }
+  };
+  const now = new Date('2026-12-22T10:20:30Z');
+
+  it('brings back the database, the keys and the photos, and keeps what was there', async () => {
+    writeFileSync(join(dataDir, 'keys.json'), '{"push":1}');
+    await takeBackup(o, '2026-12-21');
+    addItem('Ny vare');
+    unlinkSync(join(dataDir, 'photos', 'a.jpg'));
+    writeFileSync(join(dataDir, 'photos', 'b.jpg'), 'photo b');
+    writeFileSync(join(dataDir, 'keys.json'), '{"push":2}');
+    db.$client.close();
+
+    expect(await listBackups(o.dir)).toEqual(['2026-12-21']);
+    const { aside, photos } = await restoreBackup(o, '2026-12-21', now);
+    expect(photos).toBe(2);
+    expect(names(join(dataDir, 'shelfkeeper.db'))).toEqual(['Hakkede tomater']);
+    expect(readdirSync(join(dataDir, 'photos')).sort()).toEqual(['a.jpg', 'a.thumb.jpg']);
+    expect(readFileSync(join(dataDir, 'keys.json'), 'utf8')).toBe('{"push":1}');
+    expect(aside).toBe(join(dataDir, 'before-restore-2026-12-22T10-20-30'));
+    expect(names(join(aside, 'shelfkeeper.db'))).toEqual(['Hakkede tomater', 'Ny vare']);
+    expect(readdirSync(join(aside, 'photos')).sort()).toEqual(['a.thumb.jpg', 'b.jpg']);
+    expect(existsSync(join(dataDir, 'restore.partial'))).toBe(false);
+    // and the app opens it
+    db = openDb(join(dataDir, 'shelfkeeper.db'));
+    expect(db.select().from(items).all()).toHaveLength(1);
+  });
+
+  it('refuses while the app runs, and changes nothing', async () => {
+    await takeBackup(o, '2026-12-21');
+    addItem('Ny vare');
+    await expect(restoreBackup(o, '2026-12-21', now)).rejects.toThrow(/still running/);
+    expect(db.select().from(items).all()).toHaveLength(2);
+    expect(readdirSync(dataDir).filter((n) => n.startsWith('before-'))).toEqual([]);
+    addItem('Endnu en');
+  });
+
+  it('a key the backup doesn’t have stays; a damaged current database is no obstacle', async () => {
+    await takeBackup(o, '2026-12-21');
+    db.$client.close();
+    writeFileSync(join(dataDir, 'keys.json'), '{"push":2}');
+    writeFileSync(join(dataDir, 'shelfkeeper.db'), 'not a database, long enough to have been one once');
+    await restoreBackup(o, '2026-12-21', now);
+    expect(readFileSync(join(dataDir, 'keys.json'), 'utf8')).toBe('{"push":2}');
+    expect(names(join(dataDir, 'shelfkeeper.db'))).toEqual(['Hakkede tomater']);
+  });
+
+  it('says which days there are, and refuses a damaged backup before touching anything', async () => {
+    const { folder } = await takeBackup(o, '2026-12-21');
+    db.$client.close();
+    await expect(restoreBackup(o, '2026-12-20', now)).rejects.toThrow(/no backup of 2026-12-20.*There are: 2026-12-21/);
+    writeFileSync(join(folder, 'shelfkeeper.db'), 'broken');
+    await expect(restoreBackup(o, '2026-12-21', now)).rejects.toThrow(/damaged/);
+    expect(names(join(dataDir, 'shelfkeeper.db'))).toEqual(['Hakkede tomater']);
   });
 });

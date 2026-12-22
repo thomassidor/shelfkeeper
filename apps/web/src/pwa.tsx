@@ -35,8 +35,21 @@ export function OfflineBanner() {
   );
 }
 
-/** How to put the app on the home screen, in Safari's words. */
-export function InstallSteps() {
+/** An iPhone or iPad (which calls itself a Mac) in a browser tab, where the app could be on the home screen. */
+export const canInstall = () => !isStandalone() && (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+
+/** Opened over plain http: the page works, but the browser keeps the camera and the home screen app from it. */
+export function HttpsNotice() {
+  if (window.isSecureContext) return null;
+  return (
+    <div className="error-box" role="alert">
+      <p>Siden er åbnet uden HTTPS. Kameraet, offline-brug og notifikationer virker kun på adressen, der begynder med https://.</p>
+    </div>
+  );
+}
+
+/** How to put the app on the home screen, in Safari's words; `then` is what to do once it is there. */
+export function InstallSteps({ then = 'log ind igen' }: { then?: string }) {
   return (
     <ol className="install-steps">
       <li>
@@ -45,7 +58,7 @@ export function InstallSteps() {
       <li>
         Vælg <strong>Føj til hjemmeskærm</strong> og tryk <strong>Tilføj</strong>.
       </li>
-      <li>Åbn Shelfkeeper fra hjemmeskærmen og log ind igen.</li>
+      <li>Åbn Shelfkeeper fra hjemmeskærmen og {then}.</li>
     </ol>
   );
 }

@@ -153,7 +153,7 @@ label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(-
 label > input, label > select { font-weight: 400; color: var(--ink); }
 fieldset { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0; display: grid; gap: 10px; }
 legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px; }
-.hint { font-size: 13px; color: var(--muted); }
+.hint { font-size: 13px; font-weight: 400; color: var(--muted); }
 .form-error { color: var(--bad); font-weight: 600; }
 
 .item-form { display: grid; gap: 14px; }
@@ -203,6 +203,7 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 
 /* Settings and the household. */
 .household { margin-top: 28px; display: grid; gap: 10px; }
+.household .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .household h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 4px; }
 .person { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .person p { font-size: 14px; color: var(--muted); }
@@ -281,7 +282,7 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 .offline-banner .link { min-height: 36px; color: var(--warn); text-decoration: underline; }
 .install-card { display: grid; gap: 8px; padding: 14px; margin-bottom: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
 .install-card h2 { font-size: 17px; font-weight: 700; }
-.install-card p { font-size: 14px; color: var(--muted); }
+.install-card > p { font-size: 14px; color: var(--muted); }
 .install-card .link { justify-self: start; }
 .install-steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 15px; }
 

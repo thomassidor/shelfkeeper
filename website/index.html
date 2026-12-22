@@ -101,7 +101,7 @@
       <div class="grid">
         <article>
           <h3>One container</h3>
-          <p>One Node process with SQLite serves the API and the app. Run it behind HTTPS on a small server or a computer at home.</p>
+          <p>One Node process with SQLite serves the API and the app, on a small server or a computer at home. Caddy, beside it, takes care of HTTPS.</p>
         </article>
         <article>
           <h3>For the household</h3>
@@ -109,7 +109,7 @@
         </article>
         <article>
           <h3>A backup every night</h3>
-          <p>The database and the photos, a folder per day, thirty days kept. The photos are hard links, so the days share them.</p>
+          <p>The database and the photos, a folder per day, thirty days kept. The photos are hard links, so the days share them. One command puts a day back.</p>
         </article>
         <article>
           <h3>Read by Claude</h3>
@@ -121,14 +121,15 @@
     <section class="band ink" id="run">
       <div class="wrap">
         <p class="eyebrow">Run it</p>
-        <h2>Up in a minute</h2>
-        <pre><code>docker run -d --name shelfkeeper -p 127.0.0.1:4323:4323 \
-  -v shelfkeeper-data:/data \
-  -e TZ=Europe/Oslo -e SHELFKEEPER_ADMIN=you@example.com \
-  ghcr.io/thomassidor/shelfkeeper:latest
-docker logs shelfkeeper   # the admin's one-time setup code</code></pre>
-        <p>Open it, tap <i>Jeg har en engangskode</i>, enter the code and choose a password. The phone needs HTTPS for the camera and the home screen, so put it behind a reverse proxy. The settings, from reading photos to push notifications, are in the README.</p>
-        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/shelfkeeper#readme">Read the README</a></p>
+        <h2>Nine steps to the first photo</h2>
+        <p>You need a machine with Docker and a domain that points at it. Then:</p>
+        <pre><code>mkdir shelfkeeper &amp;&amp; cd shelfkeeper
+curl -O https://raw.githubusercontent.com/thomassidor/shelfkeeper/main/compose.yaml
+echo SHELFKEEPER_DOMAIN=shelf.example.com &gt; .env
+docker compose up -d
+docker compose logs shelfkeeper   # the address and the one-time setup code</code></pre>
+        <p>HTTPS, which the iPhone's camera needs, comes with it. Open the address on the phone, put it on the home screen, enter the code and choose your e-mail and password. The key that reads the photos is pasted in the app. No domain? The guide has other ways, such as Tailscale.</p>
+        <p class="ctas"><a class="btn primary" href="https://github.com/thomassidor/shelfkeeper#set-it-up">Follow the guide</a></p>
       </div>
     </section>
   </main>

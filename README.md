@@ -19,9 +19,163 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 Status: all four milestones. Photograph a package and Claude reads the product and the date in the
 background; anything it is unsure of lands in the review queue. Sign-in (with a one-time code to
 choose a password the first time), the overview, the inventory, Beredskab, the home screen app
-with offline use and push notifications, and a nightly backup of the database and the photos
-(30 days, in the data folder; see `apps/server/src/backup.ts` for what is in it and how to put
-it back).
+with offline use and push notifications, and a nightly backup of the database and the photos.
+
+**[Set it up](#set-it-up)**: nine steps, from an empty folder to the first photo.
+
+## Set it up
+
+You need:
+
+- **a machine that is always on** and runs [Docker](https://docs.docker.com/get-started/get-docker/)
+  with Docker Compose: a small rented server, or a computer at home;
+- **a domain** you can add a DNS record to, such as `example.com`, because the iPhone's camera only
+  works over HTTPS. Without a domain, or when you can't open ports at home, use
+  [one of the other ways](docs/other-setups.md);
+- **an iPhone** with iOS 16.4 or newer;
+- if the photos are to be read for you, **an Anthropic API key** or a Claude plan. Without one the
+  app works too, and you type in the product and the date yourself.
+
+The app is in Danish; the words to look for are given below. Set aside half an hour.
+
+1. **Point a name at the machine.** Where you manage your domain, add an A record such as
+   `shelf.example.com` with the machine's public IP address. Ports 80 and 443 must be open to it: in
+   the server's firewall, or at home as port forwarding in your router.
+   *Check:* `ping shelf.example.com` shows that address. A new record can take a few minutes.
+
+2. **Make a folder with two files** on the machine: `compose.yaml` from this project, and `.env` with
+   your own name in it.
+
+   ```sh
+   mkdir shelfkeeper && cd shelfkeeper
+   curl -O https://raw.githubusercontent.com/thomassidor/shelfkeeper/main/compose.yaml
+   echo SHELFKEEPER_DOMAIN=shelf.example.com > .env
+   ```
+
+   (On Windows, make `.env` in Notepad instead: PowerShell may save it in a form Docker can't read.)
+
+3. **Start it.**
+
+   ```sh
+   docker compose up -d
+   ```
+
+   This gets the app and [Caddy](https://caddyserver.com/), which takes care of HTTPS.
+   *You should see* both containers `Started`.
+
+4. **Find the setup code** in the log:
+
+   ```sh
+   docker compose logs shelfkeeper
+   ```
+
+   *You should see* this at the end:
+
+   ```
+   Shelfkeeper is running and waits for its owner.
+
+     Open:        https://shelf.example.com
+     Setup code:  xxxx-xxxx-xxxx
+   ```
+
+   Only someone with this code can take over the new installation. It works for 24 hours; `docker
+   compose restart shelfkeeper` makes a new one.
+
+5. **Open the address on the iPhone, in Safari,** and put it on the home screen before you sign in:
+   the share button, **Føj til hjemmeskærm**, **Tilføj**. Then open Shelfkeeper from the home screen.
+   *You should see* a field called **Engangskode**.
+
+6. **Sign in.** Enter the setup code and tap **Fortsæt**. Choose your e-mail and a password of at
+   least 10 characters, and tap **Gem og fortsæt**. You are now the admin, and the household's time
+   zone is the phone's.
+   *You should see* **Overblik**, with nothing in it yet.
+
+7. **Let Claude read the photos.** On the card **Lad Claude læse billederne**, tap **Sæt aflæsning
+   op**, paste a key and tap **Prøv og gem**. The app tries the key before it keeps it.
+   - An API key: make one at [platform.claude.com](https://platform.claude.com/)
+     ([how](https://platform.claude.com/docs/en/get-api-key)) and buy some credit there. You pay
+     Anthropic for each photo that is read.
+   - Or a Claude plan (Pro, Max, Team or Enterprise): run `claude setup-token` in
+     [Claude Code](https://claude.com/claude-code) on a computer, and paste the token it prints. It
+     lasts a year.
+
+   *You should see* "Nøglen virker og er gemt". **Ikke nu** skips this; the key can be entered later
+   in **Indstillinger** (the gear).
+
+8. **Turn on notifications:** the gear, then **Slå notifikationer til**, and **Send en test**.
+
+9. **Take the first photo:** **+**, and follow the camera: the front, the barcode, the date.
+   *You should see* the product and its date on **Overblik** after a moment.
+
+### When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| `required variable SHELFKEEPER_DOMAIN is missing` | `.env` isn't in the folder you are in, or doesn't have the line from step 2 |
+| `port is already allocated` or `address already in use` for 80 or 443 | the machine already has a web server: let that one send the requests on, see [another proxy](docs/other-setups.md#a-reverse-proxy-you-already-have) |
+| Safari can't open the address, or says the connection isn't private | `docker compose logs caddy` says why there is no certificate. Nearly always the name doesn't point at the machine yet, or port 80 or 443 is closed. Caddy keeps trying by itself; `docker compose restart caddy` makes it try now |
+| It works on mobile data but not on the Wi-Fi at home | your router can't reach its own public address from inside: look for "NAT loopback" or "hairpin NAT" in it, or use [Tailscale](docs/other-setups.md#tailscale) |
+| "502", or the page is empty | the app isn't running: `docker compose logs shelfkeeper`. When a setting is wrong it says "Shelfkeeper can't start", which one, and what to write instead |
+| "Koden er forkert eller udløbet" | the newest code in the log is the one that works; `docker compose restart shelfkeeper` makes a new one |
+| "Siden er åbnet uden HTTPS" | open the address with `https://` in front |
+| "Claude afviste nøglen" or "kontoen har ingen kredit" | copy the whole key again, or buy credit at platform.claude.com |
+| The app says that notifications need the home screen | you are in a Safari tab: open Shelfkeeper from the home screen |
+
+### The rest of the household, and other devices
+
+In **Indstillinger → Husstand**, tap **Tilføj person**. Each person gets a one-time code of their own:
+they open the same address, put it on their home screen, tap **Jeg har en engangskode** and choose a
+password. The app also works in a browser on a computer or an Android phone, with the same sign-in;
+the camera guide and the notifications are made for the iPhone.
+
+Someone who has forgotten the password gets a new code there from the admin (**Ny kode**). An admin
+who has: `docker compose exec shelfkeeper node scripts/setup-code.ts you@example.com`.
+
+### Update it
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+The data stays, and the database is brought up to date at the start. There is no way back to an older
+version's database but a backup, so take a copy of the backups first (below).
+
+### Back it up, and put a backup back
+
+Every night at 03:00 the app takes a backup of the database, the keys and the photos, and keeps 30
+days of them (a new installation takes the first one within minutes, or at 03:00). They are on the
+same disk as the app, so copy them somewhere else now and then. They hold your keys: keep them private.
+
+```sh
+docker compose cp shelfkeeper:/data/backups ./shelfkeeper-backups
+```
+
+To put one back, stop the app and give the date. Without a date the command lists what there is.
+
+```sh
+docker compose stop shelfkeeper
+docker compose run --rm shelfkeeper node scripts/restore.ts              # lists the backups
+docker compose run --rm shelfkeeper node scripts/restore.ts 2026-01-31
+docker compose up -d
+```
+
+Nothing is deleted: what was there before is moved to a folder that the command names.
+
+**On a new machine,** do steps 1 to 3, then copy the backups in and put the newest one back. Users,
+passwords and keys come with it, so there is no setup code to enter.
+
+```sh
+docker compose stop shelfkeeper
+docker compose cp ./shelfkeeper-backups/. shelfkeeper:/data/backups
+docker compose run --rm -u root shelfkeeper node scripts/restore.ts 2026-01-31
+docker compose up -d
+```
+
+### More
+
+- [Other ways to set it up](docs/other-setups.md): Tailscale, Cloudflare Tunnel, a reverse proxy you
+  already have, without Docker.
+- [All settings](docs/settings.md). None is needed.
 
 ## Screens
 
@@ -71,30 +225,10 @@ migrations; zod schemas shared by the API and the web app. Users, sign-in and se
 `@fastify/multipart`. Notifications use `web-push`, scheduled on a timer in the server (no cron
 library); the home screen app and offline use come from `vite-plugin-pwa` and Workbox.
 
-## Run it
-
-```sh
-docker run -d --name shelfkeeper -p 127.0.0.1:4323:4323 -v shelfkeeper-data:/data \
-  -e TZ=Europe/Oslo -e SHELFKEEPER_TRUST_PROXY=1 -e SHELFKEEPER_ADMIN=you@example.com \
-  ghcr.io/thomassidor/shelfkeeper:latest
-docker logs shelfkeeper    # "First sign-in for you@example.com: setup code xxxx-xxxx-xxxx"
-```
-
-There's no sign-up page and no password to put in a config file. Until the admin has a password,
-every start logs a one-time setup code (valid 24 hours). Open the app, tap **Jeg har en
-engangskode**, enter it and choose the password. In **Indstillinger → Husstand** the admin adds
-everyone else, and each new person gets a code of their own to hand over. Wrong passwords slow down
-the address they come from and the account they are for, which is never locked; a phone that signed
-in before isn't held up by other people's guesses. See also
-[compose.example.yaml](compose.example.yaml) and [.env.example](.env.example).
-
-Put it behind HTTPS. The iPhone's camera, service worker and push only work over HTTPS.
-
 ## Develop
 
 ```sh
 npm install
-cp .env.example .env
 npm run dev                # http://127.0.0.1:5173; the setup code is in the server's output
 npm run check              # types and tests
 ```
@@ -117,28 +251,6 @@ The phone needs HTTPS. Two ways:
 `npm run eval:extraction` runs the photos in `fixtures/captures/` (see its README) through the
 same reading as the app and prints how many dates were right, how many were wrong but flagged
 for review, and how many were wrong without a flag (the one number that must be 0).
-
-## Settings
-
-| Variable | Default | What |
-| --- | --- | --- |
-| `SHELFKEEPER_ADMIN` | `admin` | the admin's login (an email); a setup code is logged until it has a password |
-| `SHELFKEEPER_READ_WITH` | `api` | how photos are read: `api` (an API key) or `claude-code` (the Claude Code CLI on a Claude plan, in the image) |
-| `ANTHROPIC_API_KEY` | | for `api`; without it every photo waits for a person |
-| `CLAUDE_CODE_OAUTH_TOKEN` | | for `claude-code`: a token made with `claude setup-token` |
-| `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them |
-| `SHELFKEEPER_OPEN_FOOD_FACTS` | `false` | ask Open Food Facts for the name and brand of a barcode not saved before |
-| `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the cookies (at least 16 characters) |
-| `SHELFKEEPER_VAPID_PUBLIC_KEY`, `SHELFKEEPER_VAPID_PRIVATE_KEY` | | web push; `npm run push:keys` makes a pair. Without them push is off |
-| `SHELFKEEPER_VAPID_SUBJECT` | `mailto:` + the admin's login | how push services can reach whoever runs the server |
-| `TZ` | the system's | the household's time zone: what "today" is |
-| `SHELFKEEPER_TRUST_PROXY` | `0` | `1` behind a reverse proxy (HTTPS detection, client address) |
-| `SHELFKEEPER_DATA` | `data` (`/data` in Docker) | database and photos |
-| `SHELFKEEPER_BACKUP_DAYS` | `30` | nightly backups kept (at 03:00 in `TZ`); `0` for none |
-| `SHELFKEEPER_BACKUP_DIR` | `<data>/backups` | where they go: a folder per day, photos hard-linked between days |
-| `SHELFKEEPER_HOST`, `SHELFKEEPER_PORT` | `127.0.0.1`, `4323` | where the server listens |
-| `SHELFKEEPER_WEB_DIR` | (`/app/apps/web/dist` in Docker) | the built web app the server serves; unset in development, where Vite serves it |
-| `SHELFKEEPER_CLAUDE_COMMAND` | `claude` | the Claude Code CLI, for `claude-code` |
 
 ## The website
 

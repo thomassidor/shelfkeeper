@@ -1,0 +1,46 @@
+# Shelfkeeper with HTTPS on a domain of your own: the app, and Caddy in front of it, which gets and
+# renews the certificate by itself. The README's "Set it up" goes through it step by step:
+#   1. a DNS record that points the domain at this machine, and ports 80 and 443 open to it
+#   2. SHELFKEEPER_DOMAIN=shelf.example.com in a file named .env next to this one
+#   3. docker compose up -d
+# The app itself has no port on the machine: the only way in is through Caddy.
+# Another way to HTTPS (Tailscale, a tunnel, a proxy you already have): compose.example.yaml.
+services:
+  shelfkeeper:
+    image: ghcr.io/thomassidor/shelfkeeper:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SHELFKEEPER_TRUST_PROXY: "1"
+    volumes:
+      - shelfkeeper-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - ${SHELFKEEPER_DOMAIN:?write SHELFKEEPER_DOMAIN=shelf.example.com (your own domain) in a file named .env next to compose.yaml}
+      - --to
+      - shelfkeeper:4323
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - shelfkeeper
+
+volumes:
+  # everything of the household's: the database, the photos, the keys and the nightly backups
+  shelfkeeper-data:
+  # the certificate
+  caddy-data:
+  caddy-config:

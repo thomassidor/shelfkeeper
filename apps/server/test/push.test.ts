@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openSignIns, openUsers, type Users } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
 import { Jobs } from '../src/jobs.ts';
-import { Push, vapidFromEnv, type Sender, type Subscription } from '../src/push.ts';
+import { KeyStore } from '../src/keys.ts';
+import { Push, vapidKeys, type Sender, type Subscription } from '../src/push.ts';
 
 const vapid = { publicKey: 'BPublicKey', privateKey: 'private', subject: 'mailto:admin@example.com' };
 let db: Db;
@@ -51,10 +55,25 @@ describe('push settings', () => {
     expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', code], { stdio: 'pipe' })).not.toThrow();
   });
 
-  it('the subject defaults to the admin’s address; no keys, no push', () => {
-    expect(vapidFromEnv({ SHELFKEEPER_VAPID_PUBLIC_KEY: 'a', SHELFKEEPER_VAPID_PRIVATE_KEY: 'b' }, 'admin@example.com')).toEqual({ publicKey: 'a', privateKey: 'b', subject: 'mailto:admin@example.com' });
-    expect(vapidFromEnv({}, 'admin@example.com')).toBeNull();
-    expect(() => vapidFromEnv({ SHELFKEEPER_VAPID_PUBLIC_KEY: 'a', SHELFKEEPER_VAPID_PRIVATE_KEY: 'b' }, 'admin')).toThrow(/SUBJECT/);
+  it('makes its own keys once and keeps them; keys in the environment win', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sk-push-'));
+    const own = vapidKeys({}, new KeyStore(dir), () => []);
+    expect(own.publicKey).toMatch(/^[\w-]{80,}$/);
+    // after a restart the same ones, or every phone would have to turn notifications on again
+    expect(vapidKeys({}, new KeyStore(dir), () => []).publicKey).toBe(own.publicKey);
+    expect(statSync(join(dir, 'keys.json')).mode & 0o777).toBe(0o600);
+    expect(vapidKeys({ SHELFKEEPER_VAPID_PUBLIC_KEY: 'a', SHELFKEEPER_VAPID_PRIVATE_KEY: 'b' }, new KeyStore(dir), () => [])).toMatchObject({ publicKey: 'a', privateKey: 'b' });
+  });
+
+  it('the subject is the setting, else the admin’s address, else the app’s', () => {
+    const keys = new KeyStore(mkdtempSync(join(tmpdir(), 'sk-push-')));
+    const contacts: (string | null)[] = ['admin', null, 'https://shelf.example.com'];
+    const own = vapidKeys({}, keys, () => contacts);
+    expect(own.subject).toBe('https://shelf.example.com');
+    contacts[0] = 'anna@example.com';
+    expect(own.subject).toBe('mailto:anna@example.com');
+    expect(vapidKeys({ SHELFKEEPER_VAPID_SUBJECT: 'mailto:x@example.com' }, keys, () => contacts).subject).toBe('mailto:x@example.com');
+    expect(vapidKeys({}, keys, () => ['admin']).subject).toMatch(/^https:/);
   });
 });
 

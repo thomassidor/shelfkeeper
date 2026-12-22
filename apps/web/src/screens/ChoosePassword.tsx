@@ -19,7 +19,7 @@ export function ChoosePassword({ user, onDone, onCancel }: { user: User; onDone:
     setBusy(true);
     setError('');
     try {
-      onDone((await api.setPassword(password)).user);
+      onDone((await api.setPassword(password, user.mustChooseLogin ? String(form.get('username')) : undefined)).user);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -30,15 +30,28 @@ export function ChoosePassword({ user, onDone, onCancel }: { user: User; onDone:
   return (
     <main className="login">
       <img src="/icon.svg" alt="" width="64" height="64" />
-      <h1>Vælg adgangskode</h1>
+      <h1>{user.mustChooseLogin ? 'Dit login' : 'Vælg adgangskode'}</h1>
       <p className="lead">
-        Du logger ind som <strong>{user.login}</strong>.
+        {user.mustChooseLogin ? (
+          'Du bliver administrator: du kan tilføje resten af husstanden bagefter.'
+        ) : (
+          <>
+            Du logger ind som <strong>{user.login}</strong>.
+          </>
+        )}
       </p>
       <form onSubmit={submit}>
         {/* Lets the iPhone's password manager save it under the right login. */}
-        <input type="email" name="username" autoComplete="username" value={user.login ?? ''} readOnly hidden />
+        {user.mustChooseLogin ? (
+          <label>
+            E-mail
+            <input type="email" name="username" autoComplete="username" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={100} required />
+          </label>
+        ) : (
+          <input type="email" name="username" autoComplete="username" value={user.login ?? ''} readOnly hidden />
+        )}
         <label>
-          Ny adgangskode
+          {user.mustChooseLogin ? 'Adgangskode' : 'Ny adgangskode'}
           <input name="password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
         </label>
         <label>

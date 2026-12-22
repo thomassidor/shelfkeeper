@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { openSignIns, openUsers } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
-import { CaptureReader, createReaderLlm } from '../src/reader.ts';
+import { loadConfig } from '../src/config.ts';
+import { CaptureReader } from '../src/reader.ts';
+import { llmFromEnv } from '../src/reading.ts';
 
 const today = '2026-12-21';
 let db: Db;
@@ -420,16 +422,16 @@ describe('known products', () => {
 
 describe('how photos are read (SHELFKEEPER_READ_WITH)', () => {
   it('the API needs a key; without one reading is off', () => {
-    expect(createReaderLlm({})).toBeNull();
-    expect(createReaderLlm({ ANTHROPIC_API_KEY: 'sk-test' })?.backend).toBe('api');
+    expect(llmFromEnv({})).toBeNull();
+    expect(llmFromEnv({ ANTHROPIC_API_KEY: 'sk-test' })?.backend).toBe('api');
   });
 
   it('claude-code uses the CLI on its own login, with the model given', () => {
-    const llm = createReaderLlm({ SHELFKEEPER_READ_WITH: 'claude-code', SHELFKEEPER_MODEL: 'claude-haiku-5-5' });
+    const llm = llmFromEnv({ SHELFKEEPER_READ_WITH: 'claude-code', SHELFKEEPER_MODEL: 'claude-haiku-5-5' });
     expect(llm).toMatchObject({ backend: 'claude-code', model: 'claude-haiku-5-5' });
   });
 
   it('an unknown value stops the start rather than quietly not reading', () => {
-    expect(() => createReaderLlm({ SHELFKEEPER_READ_WITH: 'claude' })).toThrow(/api.*claude-code/);
+    expect(() => loadConfig({ SHELFKEEPER_READ_WITH: 'claude' })).toThrow(/api.*claude-code/);
   });
 });
