@@ -338,11 +338,6 @@ export async function buildApp({ db, users, signIns, reader = null, reading = nu
     return answer(made);
   });
 
-  app.get<{ Params: { itemId: string } }>('/api/captures/:itemId', async (req) => {
-    const item = getItem(db, req.params.itemId);
-    return { status: item.capture_status === 'reading' ? 'reading' : item.capture_status === 'failed' ? 'failed' : 'done', item };
-  });
-
   // Photos only for someone signed in (the onRequest hook checks /photos/ too).
   app.get<{ Params: { id: string }; Querystring: { size?: string } }>('/photos/:id', async (req, reply) => {
     const id = req.params.id.replace(/\.jpg$/, '');
@@ -354,13 +349,13 @@ export async function buildApp({ db, users, signIns, reader = null, reading = nu
     return reply.type('image/jpeg').header('cache-control', 'private, max-age=31536000, immutable').send(data);
   });
 
-  app.get('/api/overview', async () => buildOverview(listItems(db, { status: 'active' }), todayNow(), getSettings(db)));
+  app.get('/api/overview', async () => buildOverview(listItems(db), todayNow(), getSettings(db)));
 
   // The stock against the authorities' advice for the family, and the rest of the advice to tick off.
   app.get('/api/preparedness', async () => {
     const { family, preparedness_checked } = getSettings(db);
     const today = todayNow();
-    return { report: preparednessReport(listItems(db, { status: 'active' }), family, today), checklist: checklist(family, today), checked: preparedness_checked };
+    return { report: preparednessReport(listItems(db), family, today), checklist: checklist(family, today), checked: preparedness_checked };
   });
 
   // Push: the key a phone subscribes with, its subscription, and a test to see it arrive.

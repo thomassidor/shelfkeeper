@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, type Item } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { choices, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
+import { BackLink, choices, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -72,9 +72,7 @@ export function ReviewQueue() {
   return (
     <>
       <header className="top">
-        <a className="back" href={href.overview} aria-label="Tilbage">
-          ‹
-        </a>
+        <BackLink />
         <h1>Tjek-kø</h1>
         <span className="queue-count">{queue.length} tilbage</span>
       </header>
