@@ -6,6 +6,7 @@ import {
   expiryState,
   monthsAhead,
   PHOTO_KIND_LABELS,
+  toCheck,
   type Item,
   type Product,
   type Settings,
@@ -39,11 +40,14 @@ export function spoken(batch: Item, today: string): string {
   return c.days === null ? 'ingen dato' : `${c.value.replace('−', 'minus ')} ${c.unit}`;
 }
 
+/** A product's page; with only batches to check, which aren't there yet, the first of those. */
+export const productHref = (p: Product) => (p.batches.every(toCheck) ? href.item(p.batches[0]!.id) : href.product(p.key));
+
 /**
  * One product in a list: the countdown of its oldest batch, its name and what there is. No photo
  * and no buttons: the row is the way to the product. A batch to check goes to its own page.
  */
-export function ProductRow({ product, today, settings, single }: { product: Product; today: string; settings?: Thresholds; single?: boolean }) {
+export function ProductRow({ product, today, settings }: { product: Product; today: string; settings?: Thresholds }) {
   const oldest = product.batches[0]!;
   if (oldest.capture_status === 'reading') {
     return (
@@ -66,7 +70,7 @@ export function ProductRow({ product, today, settings, single }: { product: Prod
   ].filter(Boolean);
   const expired = settings && expiryState(oldest, today, settings) === 'expired';
   return (
-    <a className="item-row" href={single ? href.item(oldest.id) : href.product(product.key)} aria-label={`${product.name}, ${spoken(oldest, today)}`}>
+    <a className="item-row" href={productHref(product)} aria-label={`${product.name}, ${spoken(oldest, today)}`}>
       <Countdown batch={oldest} today={today} settings={settings} />
       <div className="row-text">
         <h3>{product.name}</h3>

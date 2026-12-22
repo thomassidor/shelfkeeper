@@ -32,11 +32,12 @@ self.addEventListener('fetch', (event) => {
 });
 
 /**
- * The server's answer, kept with the time it came; without a network (or after 5 s), the kept one,
- * marked with that time in `x-shelfkeeper-offline` so the app can say how old it is.
+ * The server's answer, kept with the time it came; without a network, after 5 s or when the server
+ * is down behind its proxy (5xx), the kept one, marked with that time in `x-shelfkeeper-offline` so the app can say how old it is.
  */
 async function networkFirst(request: Request): Promise<Response> {
   const cache = await caches.open(API_CACHE);
+  let failed: Response | undefined;
   try {
     const response = await withTimeout(fetch(request), NETWORK_TIMEOUT_MS);
     if (response.ok) {
@@ -48,14 +49,16 @@ async function networkFirst(request: Request): Promise<Response> {
       await caches.delete(API_CACHE);
       await caches.delete(PHOTO_CACHE);
     }
-    return response;
+    if (response.status < 500) return response;
+    failed = response;
   } catch {
-    const saved = await cache.match(request);
-    if (!saved) return offlineError();
-    const headers = new Headers(saved.headers);
-    headers.set('x-shelfkeeper-offline', saved.headers.get('x-shelfkeeper-saved') ?? '');
-    return new Response(await saved.blob(), { status: saved.status, headers });
+    /* no network, or too slow */
   }
+  const saved = await cache.match(request);
+  if (!saved) return failed ?? offlineError();
+  const headers = new Headers(saved.headers);
+  headers.set('x-shelfkeeper-offline', saved.headers.get('x-shelfkeeper-saved') ?? '');
+  return new Response(await saved.blob(), { status: saved.status, headers });
 }
 
 /** Photos never change (each has its own id): the saved one first, else the network. */

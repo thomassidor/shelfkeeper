@@ -5,6 +5,7 @@ import { useCapture } from '../capture.tsx';
 import { ErrorBox, Logo, ProductRow, SettingsLink, MonthStrip, monthName } from '../components.tsx';
 import { href } from '../router.ts';
 import { InstallCard } from '../pwa.tsx';
+import { useRefresh } from '../refresh.ts';
 
 export function Overview() {
   const [data, setData] = useState<OverviewData | null>(null);
@@ -23,6 +24,13 @@ export function Overview() {
   }, []);
   const { version, start } = useCapture();
   useEffect(load, [load, version]);
+  const [back, setBack] = useState(0);
+  useRefresh(
+    useCallback(() => {
+      load();
+      setBack((n) => n + 1);
+    }, [load]),
+  );
 
   // The preparedness coverage, for the way to the Beredskab page; not polled with the overview.
   const [coverage, setCoverage] = useState<number | null | undefined>(undefined);
@@ -31,18 +39,22 @@ export function Overview() {
       (r) => setCoverage(r.report.configured ? r.report.coverage : null),
       () => setCoverage(undefined),
     );
-  }, [version]);
+  }, [version, back]);
 
-  // While something is being read: ask again every 2 s, for at most 60 s after the last upload.
+  // While something is being read: ask again every 2 s, and after a minute every 10 s until it is done.
   const reading = data?.sections.some((s) => s.products.some((p) => p.batches[0]!.capture_status === 'reading')) ?? false;
   useEffect(() => {
     if (!reading) return;
     const started = Date.now();
-    const timer = window.setInterval(() => {
-      if (Date.now() - started > 60_000) window.clearInterval(timer);
-      else load();
-    }, 2000);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    const next = () => {
+      timer = window.setTimeout(() => {
+        load();
+        next();
+      }, Date.now() - started > 60_000 ? 10_000 : 2000);
+    };
+    next();
+    return () => window.clearTimeout(timer);
   }, [reading, version, load]);
 
   const total = data?.sections.reduce((n, s) => n + s.products.length, 0) ?? 0;
@@ -100,7 +112,7 @@ export function Overview() {
                 )}
               </h2>
               {section.products.map((product) => (
-                <ProductRow key={product.key + product.batches[0]!.id} product={product} today={data.today} settings={settings} single={section.key === 'review'} />
+                <ProductRow key={product.key + product.batches[0]!.id} product={product} today={data.today} settings={settings} />
               ))}
             </section>
           ))}

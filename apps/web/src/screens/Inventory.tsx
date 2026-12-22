@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, CATEGORY_LABELS, groupByProduct, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
+import { CATEGORIES, CATEGORY_LABELS, groupForList, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
+import { useCapture } from '../capture.tsx';
 import { ErrorBox, Logo, ProductRow, SettingsLink } from '../components.tsx';
+import { useRefresh } from '../refresh.ts';
 
 export function Inventory() {
   const [items, setItems] = useState<Item[] | null>(null);
@@ -24,14 +26,16 @@ export function Inventory() {
       (e: Error) => setError(e.message),
     );
   }, [category, location]);
-  useEffect(load, [load]);
+  const { version } = useCapture();
+  useEffect(load, [load, version]);
+  useRefresh(load);
 
   const shown = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase('da');
     const list = (items ?? []).filter(
       (i) => !needle || i.name.toLocaleLowerCase('da').includes(needle) || (i.brand ?? '').toLocaleLowerCase('da').includes(needle),
     );
-    const products = groupByProduct(list);
+    const products = groupForList(list);
     return sort === 'date' ? products : products.sort((a, b) => a.name.localeCompare(b.name, 'da'));
   }, [items, q, sort]);
 
@@ -77,7 +81,7 @@ export function Inventory() {
       )}
       <div className="bleed">
         {shown.map((product) => (
-          <ProductRow key={product.key} product={product} today={today} settings={settings} />
+          <ProductRow key={product.key + product.batches[0]!.id} product={product} today={today} settings={settings} />
         ))}
       </div>
     </>

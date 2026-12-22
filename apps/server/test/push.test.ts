@@ -123,6 +123,18 @@ describe('scheduled notifications', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('a database that cannot be written fails the job, not the server, and the same one is not sent every minute', async () => {
+    const push = new Push(db, vapid, sender);
+    await start(push);
+    push.subscribe(1, sub(1));
+    const log: string[] = [];
+    const jobs = new Jobs({ db, push, timeZone: 'UTC', log: (m) => log.push(m) });
+    db.$client.exec("CREATE TRIGGER full BEFORE INSERT ON job_runs BEGIN SELECT RAISE(FAIL, 'disk full'); END");
+    for (const minute of ['01', '02', '03', '04']) await jobs.tick(at(`2026-12-27T10:${minute}:00Z`));
+    expect(sent.filter((s) => s.message.title === 'Ugens overblik')).toHaveLength(1);
+    expect(log.join()).toContain('scheduled jobs failed');
+  });
+
   it('weekly on Sunday at 10 when turned on', async () => {
     const push = new Push(db, vapid, sender);
     await start(push);

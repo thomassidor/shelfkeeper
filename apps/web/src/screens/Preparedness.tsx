@@ -15,7 +15,8 @@ import {
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { BackLink, ErrorBox } from '../components.tsx';
+import { BackLink, ErrorBox, productHref } from '../components.tsx';
+import { useRefresh } from '../refresh.ts';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -52,6 +53,7 @@ export function Preparedness() {
     );
   }, []);
   useEffect(load, [load, version]);
+  useRefresh(load);
 
   async function tick(id: string, on: boolean) {
     if (!data) return;
@@ -164,7 +166,7 @@ export function Preparedness() {
               <div className="batch" key={p.key}>
                 <div className="row-text">
                   <h3>
-                    <a href={href.product(p.key)}>{p.name}</a>
+                    <a href={productHref(p)}>{p.name}</a>
                   </h3>
                   <p className="meta">
                     {p.quantity} stk{p.unit_size ? ` · ${p.unit_size}` : ''}
@@ -251,7 +253,7 @@ function GroupRow({ g }: { g: GroupStatus }) {
         <ul className="prep-products">
           {g.products.map((p) => (
             <li key={p.key}>
-              <a href={href.product(p.key)}>{p.name}</a>
+              <a href={productHref(p)}>{p.name}</a>
               <span>
                 {p.quantity} stk{p.unit_size ? ` · ${p.unit_size}` : ' · uden størrelse'}
               </span>

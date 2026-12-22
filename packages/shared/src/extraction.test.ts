@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, photoLayout } from './extraction.ts';
+import { CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, photoLayout, validBarcode } from './extraction.ts';
 
 const today = '2026-12-21';
 const answer = (over: Record<string, unknown> = {}) => ({
@@ -8,7 +8,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
   category: 'konserves',
   unit_size: '400 g',
   quantity_visible: 1,
-  barcode: '8005110060107',
+  barcode: '8005110060106',
   supply_group: 'grøntsager',
   date_type: 'best_before',
   date_raw: 'BF 12.03.28',
@@ -22,7 +22,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
 describe('interpretExtraction', () => {
   it('a clean reading is saved without review', () => {
     const r = interpretExtraction(answer(), today);
-    expect(r).toMatchObject({ name: 'Hakkede tomater', expiry_date: '2028-03-12', barcode: '8005110060107', needs_review: false, review_reason: null, ai_confidence: 0.93 });
+    expect(r).toMatchObject({ name: 'Hakkede tomater', expiry_date: '2028-03-12', barcode: '8005110060106', needs_review: false, review_reason: null, ai_confidence: 0.93 });
   });
 
   it('month and year precision become the end of the period', () => {
@@ -85,8 +85,18 @@ describe('interpretExtraction', () => {
   });
 
   it('keeps only barcodes that look like EAN codes', () => {
-    expect(interpretExtraction(answer({ barcode: '5701 2345 6789 0' }), today).barcode).toBe('5701234567890');
+    expect(interpretExtraction(answer({ barcode: '5701 2345 6789 9' }), today).barcode).toBe('5701234567899');
     expect(interpretExtraction(answer({ barcode: 'L2314' }), today).barcode).toBeNull();
+  });
+
+  it('drops a barcode whose check digit does not fit: a digit was misread', () => {
+    expect(['8005110060106', '96385074', '036000291452', '8005110060107', '8005110060196', null].map(validBarcode)).toEqual(['8005110060106', '96385074', '036000291452', null, null, null]);
+  });
+
+  it('a known product keeps its own barcode, or none, whatever is read', () => {
+    const known = { barcode: '5701234567899' as string | null, name: 'Kikærter', brand: null, category: 'konserves' as const, unit_size: null, supply_group: null };
+    expect(interpretExtraction(answer(), today, known).barcode).toBe('5701234567899');
+    expect(interpretExtraction(answer(), today, { ...known, barcode: null }).barcode).toBeNull();
   });
 
   it('clamps numbers instead of failing the read', () => {

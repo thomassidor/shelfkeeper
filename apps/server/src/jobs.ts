@@ -27,6 +27,8 @@ export const BACKUP_TIME = '03:00';
 export class Jobs {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  /** What ran since the start, should job_runs not take it (a full disk): never the same one every minute. */
+  private readonly ran = new Map<string, string>();
   private readonly o: JobsOptions;
 
   constructor(options: JobsOptions) {
@@ -47,26 +49,34 @@ export class Jobs {
     if (this.running) return;
     this.running = true;
     try {
-      const clock = clockIn(this.o.timeZone, now);
-      const last = (name: string) => this.o.db.select().from(jobRuns).where(eq(jobRuns.name, name)).get()?.last_date ?? null;
-      const due: string[] = dueJobs(clock, { daily: last('daily'), weekly: last('weekly') }, getSettings(this.o.db));
-      if (this.o.backup?.keep && clock.time >= BACKUP_TIME && last('backup') !== clock.date) due.push('backup');
-      for (const job of due) {
-        try {
-          if (job === 'daily') await this.daily(clock.date);
-          else if (job === 'weekly') await this.weekly(clock.date);
-          else await this.backup(clock.date);
-        } catch (e) {
-          this.o.log?.(`${job === 'backup' ? 'backup' : `${job} notification`} failed: ${(e as Error).message}`);
-        }
-        this.o.db
-          .insert(jobRuns)
-          .values({ name: job, last_date: clock.date })
-          .onConflictDoUpdate({ target: jobRuns.name, set: { last_date: clock.date, at: now.toISOString() } })
-          .run();
-      }
+      await this.runDue(now);
+    } catch (e) {
+      // e.g. the database was locked: the next minute tries again, the server goes on
+      this.o.log?.(`scheduled jobs failed: ${(e as Error).message}`);
     } finally {
       this.running = false;
+    }
+  }
+
+  private async runDue(now: Date): Promise<void> {
+    const clock = clockIn(this.o.timeZone, now);
+    const last = (name: string) => (this.ran.get(name) === clock.date ? clock.date : null) ?? this.o.db.select().from(jobRuns).where(eq(jobRuns.name, name)).get()?.last_date ?? null;
+    const due: string[] = dueJobs(clock, { daily: last('daily'), weekly: last('weekly') }, getSettings(this.o.db));
+    if (this.o.backup?.keep && clock.time >= BACKUP_TIME && last('backup') !== clock.date) due.push('backup');
+    for (const job of due) {
+      try {
+        if (job === 'daily') await this.daily(clock.date);
+        else if (job === 'weekly') await this.weekly(clock.date);
+        else await this.backup(clock.date);
+      } catch (e) {
+        this.o.log?.(`${job === 'backup' ? 'backup' : `${job} notification`} failed: ${(e as Error).message}`);
+      }
+      this.ran.set(job, clock.date);
+      this.o.db
+        .insert(jobRuns)
+        .values({ name: job, last_date: clock.date })
+        .onConflictDoUpdate({ target: jobRuns.name, set: { last_date: clock.date, at: now.toISOString() } })
+        .run();
     }
   }
 

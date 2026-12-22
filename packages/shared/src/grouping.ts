@@ -34,6 +34,15 @@ export function useFirst(product: Product): Item[] {
   return tied.length === product.batches.length ? [] : tied;
 }
 
+/** Being read, or needing a person: such a batch stands on its own and isn't on its product's page. */
+export const toCheck = (item: Pick<Item, 'needs_review' | 'capture_status'>): boolean => item.needs_review || item.capture_status !== null;
+
+/** For a list of everything: the products, and each batch to check on its own; soonest date first. */
+export function groupForList(items: Item[]): Product[] {
+  const products = [...items.filter(toCheck).map(singleProduct), ...groupByProduct(items.filter((i) => !toCheck(i)))];
+  return products.sort((a, b) => compareByExpiry(a.batches[0]!, b.batches[0]!));
+}
+
 /** One batch on its own, as a product (a batch that still needs a person to check it). */
 export function singleProduct(item: Item): Product {
   return toProduct(productKey(item), [item]);

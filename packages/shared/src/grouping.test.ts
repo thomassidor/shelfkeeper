@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdown, formatDate, groupByProduct, monthOf, monthsAhead, productKey, singleProduct, useFirst } from './grouping.ts';
+import { countdown, formatDate, groupByProduct, groupForList, monthOf, monthsAhead, productKey, singleProduct, useFirst } from './grouping.ts';
 import type { Item } from './schemas.ts';
 
 const today = '2026-12-21';
@@ -42,6 +42,16 @@ describe('productKey', () => {
   it('is the name without case or extra spaces otherwise', () => {
     expect(productKey({ barcode: null, name: '  Hvide   Bønner ' })).toBe('n:hvide bønner');
     expect(productKey({ barcode: '', name: 'HVIDE BØNNER' })).toBe('n:hvide bønner');
+  });
+});
+
+describe('groupForList', () => {
+  it('shows each batch to check or being read on its own, apart from its product', () => {
+    const ready = batch({ expiry_date: '2027-05-01' });
+    const check = batch({ expiry_date: '2027-03-01', needs_review: true });
+    const reading = [1, 2].map(() => batch({ name: 'Ny vare', expiry_date: null, capture_status: 'reading' }));
+    const list = groupForList([ready, ...reading, check]);
+    expect(list.map((p) => p.batches.map((b) => b.id))).toEqual([[check.id], [ready.id], [reading[0]!.id], [reading[1]!.id]]);
   });
 });
 

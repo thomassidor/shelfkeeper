@@ -38,7 +38,7 @@ export function Login({ onLogin }: { onLogin: (user: User) => void }) {
           <>
             <label>
               E-mail
-              <input name="email" type="email" autoComplete="username" inputMode="email" required autoCapitalize="none" />
+              <input name="email" type="text" autoCorrect="off" spellCheck={false} autoComplete="username" inputMode="email" required autoCapitalize="none" />
             </label>
             <label>
               Adgangskode

@@ -4,14 +4,14 @@ import { join } from 'node:path';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type PublicUser } from '@shelfkeeper/shared';
-import { ZodError, type ZodType } from 'zod';
+import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type Item, type PublicUser } from '@shelfkeeper/shared';
+import { z, ZodError, type ZodType } from 'zod';
 import { checkRequest, limitKey } from 'keeperkit/http';
 import { createLoginLimiter, type User, type Users } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { ApiFailure } from './errors.ts';
-import { buildOverview, consumeItem, createCaptureItem, createItem, discardItem, duplicateItem, getItem, listItems, updateItem } from './items.ts';
+import { buildOverview, consumeItem, createCaptureItem, createItem, discardItem, duplicateItem, getItem, itemsOfCapture, listItems, updateItem } from './items.ts';
 import { readPhoto, removePhoto, storePhoto } from './photos.ts';
 import type { CaptureReader } from './reader.ts';
 import type { Push } from './push.ts';
@@ -37,6 +37,9 @@ export interface AppOptions {
   /** For tests: a fixed "today". */
   today?: () => string;
 }
+
+// zod's own messages reach the user too, so they are in Danish.
+z.config(z.locales.da());
 
 const parse = <T extends ZodType>(schema: T, value: unknown) => schema.parse(value ?? {}) as ReturnType<T['parse']>;
 const PUBLIC_API = new Set(['/api/auth/login', '/api/auth/setup', '/api/health']);
@@ -90,10 +93,9 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
   app.setErrorHandler((error, _req, reply) => {
     if (error instanceof ApiFailure) return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
     if (error instanceof ZodError) {
-      const first = error.issues[0];
-      const where = first?.path.length ? `${first.path.join('.')}: ` : '';
-      return reply.status(400).send({ error: { code: 'invalid', message: `Ugyldige data. ${where}${first?.message ?? ''}`.trim() } });
+      return reply.status(400).send({ error: { code: 'invalid', message: `Ugyldige data. ${error.issues[0]?.message ?? ''}`.trim() } });
     }
+    if ((error as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') return reply.status(413).send({ error: { code: 'too_large', message: 'Billedet er for stort' } });
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) app.log.error(error);
     return reply.status(status).send({ error: { code: status >= 500 ? 'server_error' : 'bad_request', message: status >= 500 ? 'Der skete en fejl på serveren' : 'Forkert forespørgsel' } });
@@ -241,14 +243,17 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
         if (!PHOTO_KINDS.includes(kind) || (kind !== 'date' && shared.some((f) => f.kind === kind))) throw new ApiFailure(400, 'invalid', 'Ukendt billedfelt');
         if (kind === 'date' && dates.length === MAX_DATES) throw new ApiFailure(400, 'invalid', `Højst ${MAX_DATES} datoer ad gangen`);
         const buffer = await part.toBuffer();
-        if (part.file.truncated) throw new ApiFailure(413, 'too_large', 'Billedet er for stort');
         if (kind === 'date') dates.push(buffer);
         else shared.push({ kind, buffer });
-      } else if (['like', 'quantity', 'quantities', 'location'].includes(part.fieldname)) {
+      } else if (['id', 'like', 'quantity', 'quantities', 'location'].includes(part.fieldname)) {
         fields[part.fieldname] = String(part.value);
       }
     }
-    const { like, quantity, quantities, location } = CaptureFields.parse(fields);
+    const { id: captureId, like, quantity, quantities, location } = CaptureFields.parse(fields);
+    // Sent again because the answer got lost on the way: the batches are there already.
+    const answer = (made: Item[]) => reply.status(202).send({ itemId: made[0]!.id, itemIds: made.map((i) => i.id), item: made[0] });
+    const already = () => (captureId ? itemsOfCapture(db, captureId) : []);
+    if (already().length) return answer(already());
     // "Tilføj én mere" knows the product already: a photo of the date is enough.
     const source = like ? getItem(db, like) : null;
     if ((!shared.length && !dates.length) || (!source && !shared.some((f) => f.kind === 'front'))) throw new ApiFailure(400, 'invalid', 'Der mangler et billede af varen');
@@ -273,10 +278,15 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
       await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
       throw e;
     }
+    // The same capture may have been saved while these photos were being stored.
+    if (already().length) {
+      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      return answer(already());
+    }
     const defaultLocation = getSettings(db).default_location;
-    const made = batches.map((b, i) => createCaptureItem(db, me.id, photosOf[i]!, { defaultLocation, like: source, location, quantity: b.quantity }));
+    const made = batches.map((b, i) => createCaptureItem(db, me.id, photosOf[i]!, { defaultLocation, like: source, location, quantity: b.quantity, captureId }));
     for (const item of made) reader?.enqueue(item.id);
-    return reply.status(202).send({ itemId: made[0]!.id, itemIds: made.map((i) => i.id), item: made[0] });
+    return answer(made);
   });
 
   app.get<{ Params: { itemId: string } }>('/api/captures/:itemId', async (req) => {

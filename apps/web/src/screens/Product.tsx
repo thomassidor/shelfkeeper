@@ -2,10 +2,11 @@
 // one batch the app first says which one to take (its date, large, and its photo), so the oldest
 // really is used. "Kassér én" always asks which: you throw out a particular one.
 import { useCallback, useEffect, useState } from 'react';
-import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
+import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, toCheck, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
 import { ErrorBox, toneOf } from '../components.tsx';
+import { useRefresh } from '../refresh.ts';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -28,7 +29,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
     Promise.all([api.items(), api.settings()]).then(
       ([r, s]) => {
         // Batches still being read or to be checked belong to the review queue, not here.
-        const ready = r.items.filter((i) => !i.capture_status && !i.needs_review);
+        const ready = r.items.filter((i) => !toCheck(i));
         setProduct(groupByProduct(ready).find((p) => p.key === productKey) ?? null);
         setToday(r.today);
         setSettings(s.settings);
@@ -38,6 +39,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
     );
   }, [productKey]);
   useEffect(load, [load, capture.version]);
+  useRefresh(load);
 
   async function take(batch: Item, how: 'consume' | 'discard') {
     setSheet(null);

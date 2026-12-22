@@ -9,4 +9,5 @@ export class ApiFailure extends Error {
   }
 }
 
+export const stillReading = () => new ApiFailure(409, 'still_reading', 'Varen bliver stadig aflæst. Prøv igen om lidt.');
 export const notFound = (what = 'Varen') => new ApiFailure(404, 'not_found', `${what} findes ikke`);

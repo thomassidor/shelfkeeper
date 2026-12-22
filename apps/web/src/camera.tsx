@@ -193,7 +193,7 @@ export function Camera({ step, steps, shots, likeName, anotherDate, onShot, onSk
       <div className="camera-bar">
         <div className="camera-shots" aria-label={shots.length ? `${shots.length} billede${shots.length > 1 ? 'r' : ''} taget` : undefined}>
           {shots.map((x) => (
-            <img key={x.kind} src={x.url} alt="" />
+            <img key={x.url} src={x.url} alt="" />
           ))}
         </div>
         <button type="button" className="shutter" aria-label={`Tag billede af ${PHOTO_KIND_LABELS[step].toLowerCase()}`} disabled={busy || feed.state === 'starting'} onClick={shoot}>

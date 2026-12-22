@@ -36,6 +36,14 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
     }
   }
 
+  /** A number of days as typed; an empty or impossible one goes back to what it was. */
+  function saveDays(input: HTMLInputElement, key: 'use_by_soon_days' | 'best_before_soon_days', now: number) {
+    if (input.value.trim() === '' || !input.validity.valid) {
+      input.value = String(now);
+      toast(`Skriv et antal dage mellem ${input.min} og ${input.max}`);
+    } else if (Number(input.value) !== now) save({ [key]: Number(input.value) });
+  }
+
   async function logout() {
     await api.logout().catch(() => {});
     await forgetOfflineData().catch(() => {});
@@ -69,7 +77,7 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
                 min={0}
                 max={60}
                 defaultValue={settings.use_by_soon_days}
-                onBlur={(e) => Number(e.target.value) !== settings.use_by_soon_days && save({ use_by_soon_days: Number(e.target.value) })}
+                onBlur={(e) => saveDays(e.target, 'use_by_soon_days', settings.use_by_soon_days)}
               />
             </label>
             <label>
@@ -80,7 +88,7 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
                 min={0}
                 max={730}
                 defaultValue={settings.best_before_soon_days}
-                onBlur={(e) => Number(e.target.value) !== settings.best_before_soon_days && save({ best_before_soon_days: Number(e.target.value) })}
+                onBlur={(e) => saveDays(e.target, 'best_before_soon_days', settings.best_before_soon_days)}
               />
             </label>
           </fieldset>

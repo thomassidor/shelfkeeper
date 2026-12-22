@@ -6,10 +6,10 @@
 import { Anthropic } from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
 import { createLlm, LlmError, type Llm } from 'keeperkit/llm';
-import { byPhotoKind, CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, type KnownProduct, type ReadResult } from '@shelfkeeper/shared';
+import { byPhotoKind, CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, type CaptureExtraction, type KnownProduct, type ReadResult } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
 import { items, photos } from './db/schema.ts';
-import { applyRead, audit, getItem } from './items.ts';
+import { applyRead, audit } from './items.ts';
 import { readPhoto } from './photos.ts';
 import { knownProduct, openFoodFacts } from './products.ts';
 
@@ -92,18 +92,18 @@ export class CaptureReader {
 
   private async read(itemId: string): Promise<void> {
     const { db, dataDir, llm } = this.o;
-    const before = getItem(db, itemId);
-    if (before.capture_status !== 'reading') return;
+    const before = db.select().from(items).where(eq(items.id, itemId)).get();
+    if (!before || before.capture_status !== 'reading') return;
     const today = this.o.today();
-    // "Tilføj én mere" starts from a batch with a barcode: that product is known before reading.
-    let known: KnownProduct | null = knownProduct(db, before.barcode);
+    // "Tilføj én mere": the product is known before reading, by its barcode or from the batch itself.
+    let known: KnownProduct | null = knownProduct(db, before.barcode) ?? (before.product_known ? before : null);
 
     // What the batch had before the reading stays: the barcode of the batch it was made from, and a
     // count the person gave when saving ("Flere af den samme?"), which wins over a multipack on the photo.
     const keep = (read: ReadResult): ReadResult => ({
       ...read,
-      ...(before.barcode && !read.barcode ? { barcode: before.barcode } : {}),
-      ...(before.quantity > 1 ? { quantity: before.quantity } : {}),
+      ...(before.barcode ? { barcode: before.barcode } : {}),
+      ...(before.quantity_given || before.quantity > 1 ? { quantity: before.quantity } : {}),
     });
     if (!llm) {
       applyRead(db, itemId, keep(failedRead('Aflæsning er ikke sat op', known)), true);
@@ -120,11 +120,13 @@ export class CaptureReader {
       const { system, prompt } = capturePrompt({ today, known, photos: rows.map((p) => p.kind) });
       const answer = await llm.ask({ system, prompt, schema: CAPTURE_SCHEMA, images });
       audit(db, null, 'capture.read', itemId, { model: answer.model, usage: answer.usage, costUsd: answer.costUsd, tries: answer.tries });
-      const raw = answer.data as { barcode?: string | null } | null;
+      const raw = answer.data as Partial<CaptureExtraction> | null;
       // A barcode read off the photo may be one we know.
       if (!known && raw?.barcode) known = knownProduct(db, raw.barcode.replace(/\s/g, ''));
       read = interpretExtraction(answer.data, today, known);
-      if (!known && read.barcode && this.o.openFoodFacts) read = await improveFromOpenFoodFacts(read, this.o.fetcher);
+      if (!known && read.barcode && this.o.openFoodFacts) {
+        read = await improveFromOpenFoodFacts(read, (raw?.confidence?.product ?? 0) < 0.6, this.o.fetcher);
+      }
     } catch (e) {
       const err = e as LlmError;
       audit(db, null, 'capture.failed', itemId, { code: err.code ?? 'error', message: String(err.message).slice(0, 300), usage: err.usage ?? null, costUsd: err.costUsd ?? 0 });
@@ -135,9 +137,9 @@ export class CaptureReader {
   }
 }
 
-/** Open Food Facts may know a better name or the brand; it never holds a batch up. */
-async function improveFromOpenFoodFacts(read: ReadResult, fetcher?: typeof fetch): Promise<ReadResult> {
+/** Open Food Facts may know the brand, or a better name when the product was hard to read; it never holds a batch up. */
+async function improveFromOpenFoodFacts(read: ReadResult, unsureProduct: boolean, fetcher?: typeof fetch): Promise<ReadResult> {
   const off = await openFoodFacts(read.barcode!, fetcher);
   if (!off) return read;
-  return { ...read, brand: read.brand ?? off.brand, name: read.ai_confidence !== null && read.ai_confidence < 0.6 && off.name ? off.name : read.name };
+  return { ...read, brand: read.brand ?? off.brand, name: unsureProduct && off.name ? off.name : read.name };
 }

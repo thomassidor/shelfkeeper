@@ -36,6 +36,13 @@
       "when": 1797872586891,
       "tag": "0004_clear-approved-failed-reads",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797915633192,
+      "tag": "0005_capture_choices",
+      "breakpoints": true
     }
   ]
 }
