@@ -99,9 +99,10 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
     return reply.status(status).send({ error: { code: status >= 500 ? 'server_error' : 'bad_request', message: status >= 500 ? 'Der skete en fejl på serveren' : 'Forkert forespørgsel' } });
   });
 
-  // Every /api route but login and health needs a session.
+  // Every /api route but login and health needs a session, and so do the photos. Decided by the route
+  // that will answer, never by req.url: the router decodes the address before it picks one.
   app.addHook('onRequest', async (req, reply) => {
-    const path = req.url.split('?')[0]!;
+    const path = req.routeOptions.url ?? '';
     if (!path.startsWith('/api/') && !path.startsWith('/photos/')) return;
     const refused = checkRequest(req.raw, { trustProxy: config.trustProxy });
     if (refused) return reply.status(403).send({ error: { code: 'cross_site', message: 'Forespørgsler fra andre sider afvises' } });
