@@ -3,13 +3,13 @@
 // in a secret: at start the admin gets a one-time setup code in the log, and whoever signs in with
 // it chooses the admin's password. The admin adds the rest of the household the same way.
 import { createSignInLimit, createUsers, loadSecret as keptSecret, type SignInLimit, type User, type Users } from 'keeperkit/auth';
+import { MIN_PASSWORD_LENGTH } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
 
 export type { SignInLimit, User, Users };
 
 const ROLES = ['member', 'admin'];
 const SESSION_DAYS = 90;
-export const MIN_PASSWORD_LENGTH = 10;
 
 export function openUsers(db: Db, options: { secret: string; trustProxy: boolean }): Users {
   return createUsers(db.$client, {

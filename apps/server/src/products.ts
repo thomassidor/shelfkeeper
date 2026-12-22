@@ -1,9 +1,9 @@
 // Memory per barcode: the next time the same product is photographed, its name, brand, category
 // and size come from here and only the date is read. Optionally Open Food Facts for new barcodes.
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Item, KnownProduct } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
-import { products } from './db/schema.ts';
+import { now, products } from './db/schema.ts';
 
 export function knownProduct(db: Db, barcode: string | null | undefined): KnownProduct | null {
   if (!barcode) return null;
@@ -16,7 +16,7 @@ export function rememberProduct(db: Db, item: Pick<Item, 'barcode' | 'name' | 'b
   const values = { name: item.name, brand: item.brand, category: item.category, unit_size: item.unit_size, supply_group: item.supply_group };
   db.insert(products)
     .values({ barcode: item.barcode, ...values })
-    .onConflictDoUpdate({ target: products.barcode, set: { ...values, updated_at: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))` } })
+    .onConflictDoUpdate({ target: products.barcode, set: { ...values, updated_at: now } })
     .run();
 }
 

@@ -10,41 +10,12 @@ import {
   supplyGroupOf,
   targets,
 } from './preparedness.ts';
-import type { Family, Item } from './schemas.ts';
+import type { Family } from './schemas.ts';
+import { batch } from './test-batch.ts';
 
 const today = '2026-12-21';
 const family = (over: Partial<Family> = {}): Family => ({ adults: 2, children: [], pets: false, meals: 'warm', diet: 'ingen', days: 3, ...over });
 
-let n = 0;
-function batch(over: Partial<Item>): Item {
-  n += 1;
-  return {
-    id: `id-${n}`,
-    name: `Vare ${n}`,
-    brand: null,
-    category: 'konserves',
-    quantity: 1,
-    unit_size: '400 g',
-    location: 'forrådskammer',
-    date_type: 'best_before',
-    expiry_date: '2028-06-01',
-    date_precision: 'day',
-    date_raw: null,
-    barcode: null,
-    supply_group: 'grøntsager',
-    status: 'active',
-    needs_review: false,
-    review_reason: null,
-    ai_confidence: null,
-    capture_status: null,
-    photos: [],
-    created_by: 1,
-    created_at: '2026-12-01T10:00:00Z',
-    updated_at: '2026-12-01T10:00:00Z',
-    closed_at: null,
-    ...over,
-  };
-}
 const group = (r: ReturnType<typeof preparednessReport>, g: string) => r.groups.find((x) => x.group === g)!;
 
 describe('targets', () => {

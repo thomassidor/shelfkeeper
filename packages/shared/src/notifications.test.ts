@@ -1,41 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { clockIn, dailyNotice, dueJobs, weeklyMessage } from './notifications.ts';
 import { preparednessReport } from './preparedness.ts';
-import type { Family, Item } from './schemas.ts';
+import type { Family } from './schemas.ts';
+import { batch } from './test-batch.ts';
 
 const today = '2026-12-21';
 const settings = { use_by_soon_days: 3, best_before_soon_days: 60, notify_time: '08:00', weekly_summary: true };
-
-let n = 0;
-function batch(over: Partial<Item>): Item {
-  n += 1;
-  return {
-    id: `id-${n}`,
-    name: `Vare ${n}`,
-    brand: null,
-    category: 'konserves',
-    quantity: 1,
-    unit_size: '400 g',
-    location: 'forrådskammer',
-    date_type: 'best_before',
-    expiry_date: '2028-06-01',
-    date_precision: 'day',
-    date_raw: null,
-    barcode: null,
-    supply_group: 'grøntsager',
-    status: 'active',
-    needs_review: false,
-    review_reason: null,
-    ai_confidence: null,
-    capture_status: null,
-    photos: [],
-    created_by: 1,
-    created_at: '2026-12-01T10:00:00Z',
-    updated_at: '2026-12-01T10:00:00Z',
-    closed_at: null,
-    ...over,
-  };
-}
 
 describe('dailyNotice', () => {
   const milk = batch({ name: 'Mælk', date_type: 'use_by', expiry_date: '2026-12-23' });

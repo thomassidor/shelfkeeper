@@ -77,6 +77,9 @@ export function reviewReasons(input: ReviewInput, today: string): string[] {
   return reasons;
 }
 
+/** When "Brug snart" starts, by date type. */
+export type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
+
 export type ExpiryState = 'expired' | 'soon' | 'six_months' | 'later' | 'none';
 
 /**
@@ -86,7 +89,7 @@ export type ExpiryState = 'expired' | 'soon' | 'six_months' | 'later' | 'none';
 export function expiryState(
   item: Pick<Item, 'date_type' | 'expiry_date'>,
   today: string,
-  settings: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>,
+  settings: Thresholds,
 ): ExpiryState {
   if (item.date_type === 'none' || !item.expiry_date) return 'none';
   const left = daysBetween(today, item.expiry_date);
@@ -100,15 +103,12 @@ export function expiryState(
 export function overviewSection(
   item: Pick<Item, 'date_type' | 'expiry_date' | 'needs_review'> & { capture_status?: Item['capture_status'] },
   today: string,
-  settings: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>,
+  settings: Thresholds,
 ): OverviewSectionKey {
   // Being read, or needing a person: both at the top.
   if (item.needs_review || item.capture_status === 'reading') return 'review';
   const state = expiryState(item, today, settings);
-  if (state === 'expired') return 'expired';
-  if (state === 'soon') return 'soon';
-  if (state === 'six_months') return 'six_months';
-  return 'rest';
+  return state === 'later' || state === 'none' ? 'rest' : state;
 }
 
 export const SECTION_TITLES: Record<OverviewSectionKey, string> = {

@@ -292,6 +292,7 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
       stored.push(p);
       return p;
     };
+    const removeStored = () => Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
     const photosOf: { id: string; path: string; kind: PhotoKind }[][] = [];
     try {
       for (const b of batches) {
@@ -301,12 +302,12 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
         photosOf.push(list);
       }
     } catch (e) {
-      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      await removeStored();
       throw e;
     }
     // The same capture may have been saved while these photos were being stored.
     if (already().length) {
-      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      await removeStored();
       return answer(already());
     }
     const defaultLocation = getSettings(db).default_location;
