@@ -43,6 +43,13 @@
       "when": 1797915633192,
       "tag": "0005_capture_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797953921063,
+      "tag": "0006_photo_path_unused",
+      "breakpoints": true
     }
   ]
 }

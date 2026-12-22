@@ -49,8 +49,8 @@ for (const c of cases) {
   try {
     const images = [];
     for (const f of c.files) {
-      const stored = await storePhoto(work, readFileSync(join(dir, f)));
-      images.push({ mediaType: 'image/jpeg', data: (await readPhoto(work, stored.id)).toString('base64') });
+      const id = await storePhoto(work, readFileSync(join(dir, f)));
+      images.push({ mediaType: 'image/jpeg', data: (await readPhoto(work, id)).toString('base64') });
     }
     const kinds = c.kinds ?? (['front', 'barcode', 'date'] as const).filter((k) => c.files.length === 3 || k !== 'barcode').slice(0, c.files.length);
     const { system, prompt } = capturePrompt({ today, photos: kinds });

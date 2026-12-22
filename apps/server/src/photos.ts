@@ -10,16 +10,11 @@ import { ApiFailure } from './errors.ts';
 const MAX_SIDE = 1600;
 const THUMB_SIDE = 320;
 
-export interface StoredPhoto {
-  id: string;
-  /** Relative to the data folder. */
-  path: string;
-}
-
 const dir = (dataDir: string) => join(dataDir, 'photos');
 const photoFile = (dataDir: string, id: string, thumb = false) => join(dir(dataDir), `${id}${thumb ? '.thumb' : ''}.jpg`);
 
-export async function storePhoto(dataDir: string, input: Buffer): Promise<StoredPhoto> {
+/** Stores the photo and its small copy; returns its id, which is also the files' name. */
+export async function storePhoto(dataDir: string, input: Buffer): Promise<string> {
   mkdirSync(dir(dataDir), { recursive: true });
   const id = randomUUID();
   // Both made in memory first: a photo that can't be read is the photo's fault (400, the phone gives
@@ -40,7 +35,7 @@ export async function storePhoto(dataDir: string, input: Buffer): Promise<Stored
     await removePhoto(dataDir, id);
     throw e;
   }
-  return { id, path: `photos/${id}.jpg` };
+  return id;
 }
 
 export const readPhoto = (dataDir: string, id: string, thumb = false) => readFile(photoFile(dataDir, id, thumb));
