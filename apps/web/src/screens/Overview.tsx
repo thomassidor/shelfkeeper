@@ -4,10 +4,11 @@ import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
 import { ErrorBox, Logo, ProductRow, SettingsLink, MonthStrip, monthName } from '../components.tsx';
 import { href } from '../router.ts';
-import { InstallCard } from '../pwa.tsx';
+import { HttpsNotice, InstallCard } from '../pwa.tsx';
 import { useRefresh } from '../refresh.ts';
+import { ReadingCard } from './Reading.tsx';
 
-export function Overview() {
+export function Overview({ admin }: { admin: boolean }) {
   const [data, setData] = useState<OverviewData | null>(null);
   const [settings, setSettings] = useState<Settings | undefined>();
   const [error, setError] = useState('');
@@ -74,7 +75,9 @@ export function Overview() {
         <SettingsLink />
       </header>
       {error && <ErrorBox error={error} retry={load} />}
+      <HttpsNotice />
       <InstallCard />
+      {admin && <ReadingCard />}
       {data && <MonthStrip batches={batches} today={data.today} chosen={month} onChoose={setMonth} />}
       {month && (
         <p className="month-filter">

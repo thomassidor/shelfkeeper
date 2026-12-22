@@ -56,7 +56,7 @@ export function App() {
     <>
       <main className="screen">
         <OfflineBanner />
-        {route.name === 'overview' && <Overview />}
+        {route.name === 'overview' && <Overview admin={user.role === 'admin'} />}
         {route.name === 'inventory' && <Inventory />}
         {route.name === 'new' && <ItemForm key="new" />}
         {route.name === 'item' && <ItemForm key={route.id} id={route.id} />}

@@ -65,6 +65,17 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export type User = PublicUser;
+export interface SettingsAnswer {
+  settings: Settings;
+  /** The time zone in use, and whether the server sets it (TZ). */
+  timeZone: string;
+  timeZoneFixed: boolean;
+}
+export interface ReadingState {
+  /** Where the key is from: the server's environment, the app, or there is none. */
+  source: 'env' | 'app' | null;
+  with: string | null;
+}
 interface WithCode {
   user: User;
   setupCode: string;
@@ -75,7 +86,11 @@ export const api = {
   me: () => call<{ user: User }>('GET', '/api/me'),
   login: (email: string, password: string) => call<{ user: User }>('POST', '/api/auth/login', { email, password }),
   setup: (code: string) => call<{ user: User }>('POST', '/api/auth/setup', { code }),
-  setPassword: (password: string) => call<{ user: User }>('POST', '/api/auth/password', { password }),
+  /** On a new installation nobody has a password yet. */
+  authState: () => call<{ isNew: boolean }>('GET', '/api/auth/state'),
+  /** The login only for the first admin (mustChooseLogin); the phone's time zone becomes the household's when it is new. */
+  setPassword: (password: string, login?: string) =>
+    call<{ user: User }>('POST', '/api/auth/password', { password, login, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   users: () => call<{ users: User[] }>('GET', '/api/users'),
   addUser: (name: string, login: string) => call<WithCode>('POST', '/api/users', { name, login }),
   newSetupCode: (id: number) => call<WithCode>('POST', `/api/users/${id}/setup-code`, {}),
@@ -95,6 +110,10 @@ export const api = {
   subscribePush: (subscription: PushSubscriptionJSON) => call<{ ok: true }>('POST', '/api/push/subscribe', subscription),
   unsubscribePush: (endpoint: string) => call<{ ok: true }>('DELETE', '/api/push/subscribe', { endpoint }),
   testPush: () => call<{ sent: number }>('POST', '/api/push/test', {}),
-  settings: () => call<{ settings: Settings }>('GET', '/api/settings'),
-  saveSettings: (patch: Partial<Settings>) => call<{ settings: Settings }>('PATCH', '/api/settings', patch),
+  settings: () => call<SettingsAnswer>('GET', '/api/settings'),
+  saveSettings: (patch: Partial<Settings>) => call<SettingsAnswer>('PATCH', '/api/settings', patch),
+  /** What reads the photos (admins only). */
+  reading: () => call<ReadingState>('GET', '/api/reading'),
+  setReadingKey: (key: string) => call<ReadingState>('PUT', '/api/reading', { key }),
+  forgetReadingKey: () => call<ReadingState>('DELETE', '/api/reading'),
 };

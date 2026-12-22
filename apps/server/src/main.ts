@@ -1,31 +1,53 @@
 import { join } from 'node:path';
-import { buildApp } from './app.ts';
 import { todayIn } from '@shelfkeeper/shared';
-import { CaptureReader, createReaderLlm } from './reader.ts';
-import { loadSecret, openSignIns, openUsers } from './auth.ts';
-import { loadConfig } from './config.ts';
+import { buildApp } from './app.ts';
+import { FIRST_ADMIN, loadSecret, openSignIns, openUsers } from './auth.ts';
+import { checkDataDir, loadConfig } from './config.ts';
 import { openDb } from './db/index.ts';
 import { Jobs } from './jobs.ts';
-import { Push, vapidFromEnv } from './push.ts';
+import { KeyStore } from './keys.ts';
+import { orExplain, SetupProblem } from './problem.ts';
+import { Push, vapidKeys } from './push.ts';
+import { CaptureReader } from './reader.ts';
+import { Reading } from './reading.ts';
+import { timeZoneOf } from './settings.ts';
+import { welcome } from './welcome.ts';
 
-const config = loadConfig();
+const CANT_START = "Shelfkeeper can't start. Fix this and start it again:";
+const { config, keys } = await orExplain(CANT_START, () => {
+  const config = loadConfig();
+  checkDataDir(config.dataDir);
+  return { config, keys: new KeyStore(config.dataDir) };
+});
 const db = openDb(join(config.dataDir, 'shelfkeeper.db'));
 const signing = { secret: loadSecret(config.secret, join(config.dataDir, 'session.secret')), trustProxy: config.trustProxy };
 const users = openUsers(db, signing);
 const signIns = openSignIns(signing);
-const llm = createReaderLlm();
+const reading = new Reading(keys);
 const openFoodFacts = process.env.SHELFKEEPER_OPEN_FOOD_FACTS === 'true';
-const reader = new CaptureReader({ db, dataDir: config.dataDir, llm, today: () => todayIn(config.timeZone), openFoodFacts });
-const push = new Push(db, vapidFromEnv(process.env, config.adminLogin));
-const app = await buildApp({ db, users, signIns, reader, push, config, logger: true });
-if (!push.enabled) app.log.warn('SHELFKEEPER_VAPID_PUBLIC_KEY/PRIVATE_KEY are not set: push notifications are off (npm run push:keys makes a pair).');
+const reader = new CaptureReader({
+  db,
+  dataDir: config.dataDir,
+  // asked for at each batch: an admin can enter the key while the server runs
+  get llm() {
+    return reading.llm;
+  },
+  today: () => todayIn(timeZoneOf(db, config.timeZone)),
+  openFoodFacts,
+});
+const adminLogins = () => users.list().filter((u) => u.role === 'admin' && !u.disabledAt).map((u) => u.login);
+const push = new Push(db, vapidKeys(process.env, keys, () => [config.adminLogin, ...adminLogins(), config.url]));
+const app = await buildApp({ db, users, signIns, reader, reading, push, config, logger: true });
+if (!process.env.SHELFKEEPER_VAPID_PUBLIC_KEY !== !process.env.SHELFKEEPER_VAPID_PRIVATE_KEY) {
+  app.log.warn('Only one of SHELFKEEPER_VAPID_PUBLIC_KEY and SHELFKEEPER_VAPID_PRIVATE_KEY is set: notifications use the pair in the data folder instead.');
+}
 const backup = { db, dataDir: config.dataDir, dir: config.backupDir, keep: config.backupDays };
 const jobs = new Jobs({ db, push, timeZone: config.timeZone, backup, log: (msg) => app.log.info(msg) });
 if (!config.backupDays) app.log.warn('SHELFKEEPER_BACKUP_DAYS=0: no nightly backups.');
-if (!llm) app.log.warn('ANTHROPIC_API_KEY is not set: photos are saved, but not read (each batch waits for a person).');
-else if (llm.backend === 'claude-code') {
+if (!reading.llm) app.log.warn('Photos are saved, but not read yet: an admin enters a key in the app (Indstillinger → Aflæsning af billeder), or it is set as ANTHROPIC_API_KEY.');
+else if (reading.llm.backend === 'claude-code') {
   // Said once at start, so a missing sign-in shows in the log before the first photo.
-  llm.status().then(
+  reading.llm.status().then(
     (s) => s?.loggedIn
       ? app.log.info(`Photos are read with Claude Code${s.who ? ` as ${s.who}` : ''}`)
       : app.log.warn('Claude Code is not signed in: set CLAUDE_CODE_OAUTH_TOKEN (made with `claude setup-token`).'),
@@ -37,13 +59,7 @@ if (resumed) app.log.info(`Reading ${resumed} capture(s) left from before the re
 
 // Until the admin has chosen a password, every start makes a fresh one-time code (the last one
 // logged is the one that works).
-const setup = await users.ensureAdmin({ login: config.adminLogin, name: 'Admin' });
-if (setup) {
-  app.log.warn(
-    `First sign-in for ${config.adminLogin}: setup code ${setup.setupCode} (valid until ${setup.expiresAt}). ` +
-      'Use it on the sign-in page ("Jeg har en engangskode") to choose the password.',
-  );
-}
+const setup = await users.ensureAdmin({ login: config.adminLogin || FIRST_ADMIN, name: 'Admin' });
 
 const shutdown = async () => {
   jobs.stop();
@@ -55,5 +71,12 @@ const shutdown = async () => {
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-await app.listen({ host: config.host, port: config.port });
+await orExplain(CANT_START, () =>
+  app.listen({ host: config.host, port: config.port }).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'EADDRINUSE') throw new SetupProblem(`Something else already uses port ${config.port}. Stop it, or choose another port with SHELFKEEPER_PORT.`);
+    throw e;
+  }),
+);
 jobs.start();
+// Last, so it is at the end of the log.
+if (setup) console.log(welcome({ url: config.url, port: config.port, ...setup }));

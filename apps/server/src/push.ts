@@ -1,17 +1,18 @@
 // Web push: the phones that have said yes, and sending to them. Signed with the server's VAPID
-// keys (SHELFKEEPER_VAPID_*); without them push is off and the app says so. A subscription the
-// push service no longer knows (404, 410) is deleted.
+// keys: SHELFKEEPER_VAPID_*, or a pair the server made at its first start (keys.json). A
+// subscription the push service no longer knows (404, 410) is deleted.
 import { eq, inArray } from 'drizzle-orm';
-import { sendNotification } from 'web-push';
+import { generateVAPIDKeys, sendNotification } from 'web-push';
 import type { PushMessage } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
 import { pushSubscriptions } from './db/schema.ts';
+import type { KeyStore } from './keys.ts';
 
 export interface Vapid {
   publicKey: string;
   privateKey: string;
   /** mailto: or https: — who the push services can contact about this server. */
-  subject: string;
+  readonly subject: string;
 }
 
 export interface Subscription {
@@ -30,15 +31,29 @@ const webPushSender: Sender = (sub, payload, vapid) =>
     timeout: 10_000,
   });
 
-/** The VAPID keys from the environment, or null when push isn't set up. */
-export function vapidFromEnv(env: NodeJS.ProcessEnv, adminLogin: string): Vapid | null {
+/**
+ * The VAPID keys from the environment, else the server's own, made the first time. The subject is
+ * SHELFKEEPER_VAPID_SUBJECT or else the first of `contacts` that is an email or an https address;
+ * asked for at each message, as the admin may choose the email later.
+ */
+export function vapidKeys(env: NodeJS.ProcessEnv, keys: KeyStore, contacts: () => (string | null)[]): Vapid {
   const publicKey = env.SHELFKEEPER_VAPID_PUBLIC_KEY?.trim();
   const privateKey = env.SHELFKEEPER_VAPID_PRIVATE_KEY?.trim();
-  if (!publicKey || !privateKey) return null;
-  const subject = env.SHELFKEEPER_VAPID_SUBJECT?.trim() || (adminLogin.includes('@') ? `mailto:${adminLogin}` : '');
-  if (!/^(mailto:|https:)/.test(subject)) throw new Error('SHELFKEEPER_VAPID_SUBJECT must be a mailto: or https: address.');
-  return { publicKey, privateKey, subject };
+  if (!(publicKey && privateKey) && !keys.get().push) keys.set({ push: generateVAPIDKeys() });
+  const pair = publicKey && privateKey ? { publicKey, privateKey } : keys.get().push!;
+  return {
+    ...pair,
+    get subject() {
+      const chosen = env.SHELFKEEPER_VAPID_SUBJECT?.trim();
+      if (chosen) return chosen;
+      const contact = contacts().find((c) => c && (c.includes('@') || c.startsWith('https://')));
+      return !contact ? PROJECT : contact.startsWith('https://') ? contact : `mailto:${contact}`;
+    },
+  };
 }
+
+/** The subject when the server knows no other: push services refuse a message without one. */
+const PROJECT = 'https://github.com/thomassidor/shelfkeeper';
 
 export class Push {
   readonly vapid: Vapid | null;

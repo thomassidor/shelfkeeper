@@ -19,6 +19,16 @@ export function todayIn(timeZone?: string, now: Date = new Date()): string {
   return now.toLocaleDateString('sv-SE', timeZone ? { timeZone } : undefined);
 }
 
+/** Whether it is a time zone this system knows ("Europe/Oslo"). */
+export function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Whole days from `from` to `to`: positive when `to` is later. */
 export function daysBetween(from: string, to: string): number {
   return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);

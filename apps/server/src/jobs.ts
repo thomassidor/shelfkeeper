@@ -10,11 +10,12 @@ import type { Db } from './db/index.ts';
 import { jobRuns, notified } from './db/schema.ts';
 import { listItems } from './items.ts';
 import type { Push } from './push.ts';
-import { getSettings } from './settings.ts';
+import { getSettings, timeZoneOf } from './settings.ts';
 
 export interface JobsOptions {
   db: Db;
   push: Push;
+  /** TZ; empty: the household's setting. */
   timeZone: string;
   /** The nightly backup; without it (or with keep 0), none. */
   backup?: BackupOptions;
@@ -59,7 +60,7 @@ export class Jobs {
   }
 
   private async runDue(now: Date): Promise<void> {
-    const clock = clockIn(this.o.timeZone, now);
+    const clock = clockIn(timeZoneOf(this.o.db, this.o.timeZone), now);
     const last = (name: string) => (this.ran.get(name) === clock.date ? clock.date : null) ?? this.o.db.select().from(jobRuns).where(eq(jobRuns.name, name)).get()?.last_date ?? null;
     const due: string[] = dueJobs(clock, { daily: last('daily'), weekly: last('weekly') }, getSettings(this.o.db));
     if (this.o.backup?.keep && clock.time >= BACKUP_TIME && last('backup') !== clock.date) due.push('backup');

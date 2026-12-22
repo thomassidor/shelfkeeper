@@ -20,6 +20,11 @@ export function getSettings(db: Db): Settings {
   return merged;
 }
 
+/** The household's time zone: TZ (`fromEnv`), else the one chosen in the app, else the system's. */
+export function timeZoneOf(db: Db, fromEnv: string): string {
+  return fromEnv || getSettings(db).time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 export function updateSettings(db: Db, patch: z.output<typeof SettingsPatch>): Settings {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;

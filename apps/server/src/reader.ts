@@ -3,9 +3,8 @@
 // up to 3 times with backoff). Whatever happens, the batch is kept: a failed read is saved with
 // needs_review for a person to fill in. Batches still "reading" when the server stopped are read
 // again at start.
-import { Anthropic } from '@anthropic-ai/sdk';
 import { eq } from 'drizzle-orm';
-import { createLlm, LlmError, type Llm } from 'keeperkit/llm';
+import type { Llm, LlmError } from 'keeperkit/llm';
 import { byPhotoKind, CAPTURE_SCHEMA, capturePrompt, failedRead, interpretExtraction, type CaptureExtraction, type KnownProduct, type ReadResult } from '@shelfkeeper/shared';
 import type { Db } from './db/index.ts';
 import { items, photos } from './db/schema.ts';
@@ -16,36 +15,12 @@ import { knownProduct, openFoodFacts } from './products.ts';
 export interface ReaderOptions {
   db: Db;
   dataDir: string;
-  /** null when reading isn't set up: every capture is saved for a person to fill in. */
-  llm: Llm | null;
+  /** null when reading isn't set up: every capture is saved for a person to fill in. Asked for at each batch, as it can change. */
+  readonly llm: Llm | null;
   today: () => string;
   openFoodFacts: boolean;
   concurrency?: number;
   fetcher?: typeof fetch;
-}
-
-type ReadWith = 'api' | 'claude-code';
-
-/** SHELFKEEPER_READ_WITH: 'api' (an Anthropic API key) or 'claude-code' (the Claude Code CLI on a Claude plan). */
-function readWith(env: NodeJS.ProcessEnv = process.env): ReadWith {
-  const v = (env.SHELFKEEPER_READ_WITH || 'api').trim();
-  if (v !== 'api' && v !== 'claude-code') throw new Error(`SHELFKEEPER_READ_WITH must be "api" or "claude-code", not "${v}".`);
-  return v;
-}
-
-/**
- * The model that reads the photos, or null when reading isn't set up (no API key for 'api').
- * Claude Code runs on its own login: CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) on a server,
- * or whoever is signed in to `claude` on a developer's machine. The image keeps its files in
- * /data/claude (CLAUDE_CONFIG_DIR), as the container can only write /data and /tmp.
- */
-export function createReaderLlm(env: NodeJS.ProcessEnv = process.env): Llm | null {
-  const model = env.SHELFKEEPER_MODEL || 'claude-sonnet-5-5';
-  if (readWith(env) === 'claude-code') {
-    return createLlm({ backend: 'claude-code', model, command: env.SHELFKEEPER_CLAUDE_COMMAND || 'claude', timeoutSeconds: 180, name: 'shelfkeeper' });
-  }
-  if (!env.ANTHROPIC_API_KEY) return null;
-  return createLlm({ backend: 'api', model, client: new Anthropic({ maxRetries: 3 }), maxTokens: 4000 });
 }
 
 export class CaptureReader {

@@ -2,6 +2,7 @@
 // the inferred types.
 import { z } from 'zod';
 import { CATEGORIES, DATE_PRECISIONS, DATE_TYPES, DIETS, ITEM_STATUSES, LOCATIONS, MEALS, MIN_PASSWORD_LENGTH, PHOTO_KINDS, SUPPLY_GROUPS } from './constants.ts';
+import { isTimeZone } from './dates.ts';
 
 export const PhotoKind = z.enum(PHOTO_KINDS);
 export type PhotoKind = z.infer<typeof PhotoKind>;
@@ -126,13 +127,22 @@ export const CaptureFields = z.object({
 
 export const SetupCodeBody = z.object({ code: z.string().trim().min(4, 'Skriv engangskoden').max(64) });
 
+const email = z.string().trim().toLowerCase().email('Skriv en gyldig e-mailadresse').max(100);
+
 export const PasswordBody = z.object({
   password: z.string().min(MIN_PASSWORD_LENGTH, `Adgangskoden skal være mindst ${MIN_PASSWORD_LENGTH} tegn`).max(500),
+  /** The first admin's own e-mail, when mustChooseLogin. */
+  login: email.optional(),
+  /** The phone's time zone: the household's, when the first admin sets the app up. */
+  timeZone: z.string().max(100).optional(),
 });
+
+/** An Anthropic API key or a Claude Code token. */
+export const ReadingBody = z.object({ key: z.string().trim().min(1, 'Skriv nøglen').max(1000) });
 
 export const UserCreate = z.object({
   name: z.string().trim().min(1, 'Skriv et navn').max(80),
-  login: z.string().trim().toLowerCase().email('Skriv en gyldig e-mailadresse').max(100),
+  login: email,
   role: z.enum(['member', 'admin']).default('member'),
 });
 
@@ -146,6 +156,8 @@ export interface PublicUser {
   hasSetupCode: boolean;
   setupExpiresAt: string | null;
   mustSetPassword: boolean;
+  /** The first admin, whose login isn't set on the server: chooses an e-mail with the password. */
+  mustChooseLogin: boolean;
   disabled: boolean;
 }
 
@@ -202,10 +214,12 @@ export const Settings = z.object({
   use_by_soon_days: z.number().int().min(0).max(60),
   /** "Brug snart" this many days before a best_before date. */
   best_before_soon_days: z.number().int().min(0).max(730),
-  /** Daily notification, HH:MM in the server's time zone. */
+  /** Daily notification, HH:MM in the household's time zone. */
   notify_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   weekly_summary: z.boolean(),
   default_location: Location,
+  /** The household's time zone, taken from the phone that set the app up; TZ on the server wins over it. */
+  time_zone: z.string().max(100).refine(isTimeZone, 'Ukendt tidszone').nullable(),
   family: Family,
   /** Ids of the preparedness checklist that are in the house. */
   preparedness_checked: z.array(z.string().max(40)).max(100),
@@ -219,6 +233,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notify_time: '08:00',
   weekly_summary: true,
   default_location: 'forrådskammer',
+  time_zone: null,
   family: { adults: 0, children: [], pets: false, meals: 'warm', diet: 'ingen', days: 3 },
   preparedness_checked: [],
 };

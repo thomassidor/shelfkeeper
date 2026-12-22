@@ -8,6 +8,7 @@
     "start": "node src/main.ts",
     "db:generate": "drizzle-kit generate",
     "user:setup-code": "node --env-file-if-exists=../../.env scripts/setup-code.ts",
+    "restore": "node --env-file-if-exists=../../.env scripts/restore.ts",
     "push:keys": "node scripts/vapid-keys.ts"
   },
   "devDependencies": {

@@ -8,6 +8,9 @@ import type { Db } from './db/index.ts';
 
 export type { SignInLimit, User, Users };
 
+/** The admin's login until they choose their own at the first sign-in (SHELFKEEPER_ADMIN not set). */
+export const FIRST_ADMIN = 'admin';
+
 const ROLES = ['member', 'admin'];
 const SESSION_DAYS = 90;
 
