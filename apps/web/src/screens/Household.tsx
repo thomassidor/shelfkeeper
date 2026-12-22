@@ -1,6 +1,7 @@
 // For the admin: who can sign in, and adding someone with a one-time code to hand over.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type User } from '../api.ts';
+import { FormError } from '../components.tsx';
 
 const until = (iso: string) => new Date(iso).toLocaleString('da-DK', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -68,11 +69,7 @@ export function Household({ me }: { me: User }) {
           <code>{code.code}</code>
         </div>
       )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError error={error} />
       {adding ? (
         <form className="add-person" onSubmit={add}>
           <label>

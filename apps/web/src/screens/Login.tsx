@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, type User } from '../api.ts';
+import { FormError } from '../components.tsx';
 
 export function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [error, setError] = useState('');
@@ -46,11 +47,7 @@ export function Login({ onLogin }: { onLogin: (user: User) => void }) {
             </label>
           </>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError error={error} />
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Logger ind …' : withCode ? 'Fortsæt' : 'Log ind'}
         </button>

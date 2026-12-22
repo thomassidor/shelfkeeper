@@ -15,7 +15,7 @@ import {
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { BackLink, ErrorBox, productHref } from '../components.tsx';
+import { BackLink, ErrorBox, Options, productHref } from '../components.tsx';
 import { useRefresh } from '../refresh.ts';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
@@ -174,11 +174,7 @@ export function Preparedness() {
                 </div>
                 <select className="sort-select" aria-label={`Gruppe for ${p.name}`} value="" onChange={(e) => e.target.value && sort(p, e.target.value as SupplyGroup)}>
                   <option value="">Vælg …</option>
-                  {SUPPLY_GROUPS.map((s) => (
-                    <option key={s} value={s}>
-                      {SUPPLY_GROUP_LABELS[s]}
-                    </option>
-                  ))}
+                  <Options values={SUPPLY_GROUPS} labels={SUPPLY_GROUP_LABELS} />
                 </select>
               </div>
             ))}

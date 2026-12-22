@@ -47,7 +47,7 @@ const STEPS: Record<PhotoKind, { title: string; hint: string; aim: string }> = {
 export interface CameraProps {
   step: PhotoKind;
   /** The steps of this capture, in order: all three, or only the date for "Tilføj én mere". */
-  steps: PhotoKind[];
+  steps: readonly PhotoKind[];
   shots: Shot[];
   /** "Tilføj én mere": the product whose date this is. */
   likeName?: string;

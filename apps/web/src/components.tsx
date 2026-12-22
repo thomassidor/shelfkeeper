@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CATEGORY_LABELS,
   countdown,
@@ -9,11 +9,10 @@ import {
   toCheck,
   type Item,
   type Product,
-  type Settings,
+  type Thresholds,
 } from '@shelfkeeper/shared/web';
 import { href } from './router.ts';
 
-type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
 export type Tone = 'muted' | 'warn' | 'bad';
 
 /** A batch's colour: bad only near or past a use-by date; best before is never more than warn. */
@@ -123,6 +122,69 @@ export function ErrorBox({ error, retry }: { error: string; retry?: () => void }
   );
 }
 
+/** What went wrong, inside a form. */
+export function FormError({ error }: { error: string }) {
+  if (!error) return null;
+  return (
+    <p className="form-error" role="alert">
+      {error}
+    </p>
+  );
+}
+
+/** The options of a <select> over one of the enums, with its Danish labels. */
+export function Options<T extends string>({ values, labels }: { values: readonly T[]; labels: Record<T, string> }) {
+  return values.map((v) => (
+    <option key={v} value={v}>
+      {labels[v]}
+    </option>
+  ));
+}
+
+/** One choice of a few, side by side. */
+export function Segmented<T extends string | number | boolean>({
+  options,
+  value,
+  onChange,
+  small,
+  ...aria
+}: {
+  options: readonly { value: T; label: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+  small?: boolean;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
+}) {
+  return (
+    <div className={small ? 'segmented small' : 'segmented'} role="radiogroup" {...aria}>
+      {options.map((o) => (
+        <button type="button" key={String(o.value)} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The choices for Segmented from one of the enums and its Danish labels. */
+export const choices = <T extends string>(values: readonly T[], labels: Record<T, string>) => values.map((value) => ({ value, label: labels[value] }));
+
+/** − n +, for a small number; `less` and `more` say aloud what the buttons do. */
+export function Stepper({ value, min, max, less, more, onChange }: { value: number; min: number; max: number; less: string; more: string; onChange: (n: number) => void }) {
+  return (
+    <div className="stepper">
+      <button type="button" aria-label={less} disabled={value <= min} onClick={() => onChange(value - 1)}>
+        −
+      </button>
+      <output aria-live="polite">{value}</output>
+      <button type="button" aria-label={more} disabled={value >= max} onClick={() => onChange(value + 1)}>
+        +
+      </button>
+    </div>
+  );
+}
+
 /** The way to the settings, top right on the main screens. */
 export function SettingsLink() {
   return (
@@ -190,13 +252,7 @@ export function DatePhoto({ photos, raw }: { photos: Item['photos']; raw: string
         {raw ? <>Aflæst: “{raw}”</> : 'Ingen dato aflæst'} · tryk på billedet for at se det stort
       </figcaption>
       {photos.length > 1 && (
-        <div className="segmented small" role="radiogroup" aria-label="Billede">
-          {photos.map((p, i) => (
-            <button type="button" key={p.id} role="radio" aria-checked={i === shown} onClick={() => setShown(i)}>
-              {PHOTO_KIND_LABELS[p.kind]}
-            </button>
-          ))}
-        </div>
+        <Segmented small aria-label="Billede" options={photos.map((p, i) => ({ value: i, label: PHOTO_KIND_LABELS[p.kind] }))} value={shown} onChange={setShown} />
       )}
       {zoom && <PhotoZoom src={src} onClose={() => setZoom(false)} />}
     </figure>

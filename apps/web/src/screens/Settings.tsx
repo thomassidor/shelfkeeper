@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LOCATIONS, LOCATION_LABELS, type Settings } from '@shelfkeeper/shared/web';
 import { api, forgetOfflineData, type User } from '../api.ts';
-import { ErrorBox } from '../components.tsx';
+import { ErrorBox, Options } from '../components.tsx';
 import { href } from '../router.ts';
 import { Household } from './Household.tsx';
 import { Notifications } from './Notifications.tsx';
@@ -95,11 +95,7 @@ export function SettingsScreen({ user, onLogout }: { user: User; onLogout: () =>
           <label>
             Standardplacering for nye varer
             <select value={settings.default_location} onChange={(e) => save({ default_location: e.target.value as Settings['default_location'] })}>
-              {LOCATIONS.map((l) => (
-                <option key={l} value={l}>
-                  {LOCATION_LABELS[l]}
-                </option>
-              ))}
+              <Options values={LOCATIONS} labels={LOCATION_LABELS} />
             </select>
           </label>
           <Notifications settings={settings} save={save} />

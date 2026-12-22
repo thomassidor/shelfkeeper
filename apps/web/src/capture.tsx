@@ -5,15 +5,15 @@
 // until the server has them, so without a network they wait there; the reading happens on the server
 // and the overview shows "Aflæser …" until it's done. The first time, a short intro says what's coming.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { LOCATION_LABELS, type Location, type PhotoKind } from '@shelfkeeper/shared/web';
+import { LOCATION_LABELS, MAX_DATES, PHOTO_KINDS, type Location, type PhotoKind } from '@shelfkeeper/shared/web';
 import { api } from './api.ts';
 import { Camera, type Shot } from './camera.tsx';
+import { choices, Segmented, Stepper } from './components.tsx';
 import { newId, queue, type Pending } from './queue.ts';
+import { useRefresh } from './refresh.ts';
 import { go, href } from './router.ts';
 import { useToast } from './toast.tsx';
 
-/** Dates of one product in one go, as the server takes them (MAX_DATES). */
-const MAX_DATES = 10;
 const INTRO_SEEN = 'shelfkeeper.capture-intro';
 
 /** No network, or an answer that may pass (a server error, signed out): worth trying again later, unlike a refusal. */
@@ -103,7 +103,6 @@ type Flow =
   | { kind: 'camera'; step: PhotoKind; draft: Draft; like?: Like }
   | { kind: 'saved'; draft: Draft; location: Location };
 
-const STEPS: PhotoKind[] = ['front', 'barcode', 'date'];
 const PLACES: Location[] = ['forrådskammer', 'køleskab', 'fryser'];
 
 function shotOf(kind: PhotoKind, blob: Blob): Shot {
@@ -162,16 +161,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     }
   }, [toast, countWaiting]);
 
-  useEffect(() => {
-    flush();
-    const onVisible = () => document.visibilityState === 'visible' && flush();
-    window.addEventListener('online', flush);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('online', flush);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [flush]);
+  useEffect(() => void flush(), [flush]);
+  useRefresh(flush);
 
   /**
    * Sends one product's photos. They are kept on the phone first and removed when the server has them:
@@ -327,7 +318,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     view = (
       <Camera
         step={flow.step}
-        steps={flow.like ? ['date'] : STEPS}
+        steps={flow.like ? ['date'] : PHOTO_KINDS}
         shots={[d.front, d.barcode, ...d.dates.map((x) => x.shot)].filter((s): s is Shot => !!s)}
         likeName={flow.like?.name}
         anotherDate={!flow.like && d.dates.length > 0}
@@ -427,6 +418,7 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
   const places = PLACES.includes(location) ? PLACES : [...PLACES, location];
   const shared = [draft.front, draft.barcode].filter((s): s is Shot => !!s);
   const several = draft.dates.length > 1;
+  const of = (i: number) => (several ? ` (dato ${i + 1})` : '');
   const setDate = (i: number, quantity: number) => onChange({ ...draft, counted: true, dates: draft.dates.map((x, j) => (j === i ? { ...x, quantity } : x)) });
   const removeDate = (i: number) => {
     URL.revokeObjectURL(draft.dates[i]!.shot.url);
@@ -462,7 +454,7 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
           {draft.dates.map((d, i) => (
             <div className="saved-date" key={d.shot.url}>
               <img src={d.shot.url} alt={`Dato ${i + 1}`} />
-              <Stepper value={d.quantity} onChange={(q) => setDate(i, q)} label={several ? `dato ${i + 1}` : undefined} />
+              <Stepper value={d.quantity} min={1} max={99} less={`Én færre${of(i)}`} more={`Én mere${of(i)}`} onChange={(q) => setDate(i, q)} />
               {several && (
                 <button type="button" className="link remove" aria-label={`Fjern dato ${i + 1}`} onClick={() => removeDate(i)}>
                   Fjern
@@ -480,20 +472,14 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
         <section className="saved-dates" aria-label="Antal">
           <div className="stepper-row">
             <h2>Flere af den samme?</h2>
-            <Stepper value={draft.quantity} onChange={(quantity) => onChange({ ...draft, quantity, counted: true })} />
+            <Stepper value={draft.quantity} min={1} max={99} less="Én færre" more="Én mere" onChange={(quantity) => onChange({ ...draft, quantity, counted: true })} />
           </div>
         </section>
       )}
 
       <div className="saved-place">
         <h2 id="place-label">Hvor står {several ? 'de' : 'den'}?</h2>
-        <div className="segmented small" role="radiogroup" aria-labelledby="place-label">
-          {places.map((p) => (
-            <button key={p} type="button" role="radio" aria-checked={p === location} onClick={() => onPlace(p)}>
-              {LOCATION_LABELS[p]}
-            </button>
-          ))}
-        </div>
+        <Segmented small aria-labelledby="place-label" options={choices(places, LOCATION_LABELS)} value={location} onChange={onPlace} />
       </div>
 
       <div className="capture-foot">
@@ -504,21 +490,6 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
           Færdig
         </button>
       </div>
-    </div>
-  );
-}
-
-function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label?: string }) {
-  const of = label ? ` (${label})` : '';
-  return (
-    <div className="stepper">
-      <button type="button" aria-label={`Én færre${of}`} disabled={value <= 1} onClick={() => onChange(value - 1)}>
-        −
-      </button>
-      <output aria-live="polite">{value}</output>
-      <button type="button" aria-label={`Én mere${of}`} disabled={value >= 99} onClick={() => onChange(value + 1)}>
-        +
-      </button>
     </div>
   );
 }
