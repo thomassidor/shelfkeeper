@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { openUsers } from '../src/auth.ts';
+import { openSignIns, openUsers } from '../src/auth.ts';
 import { openDb } from '../src/db/index.ts';
 
 let app: FastifyInstance;
@@ -19,7 +19,7 @@ beforeEach(async () => {
   writeFileSync(join(webDir, 'assets', 'index-abc.js'), '// app');
   const db = openDb(':memory:');
   const users = openUsers(db, { secret: 'test-secret-'.repeat(4), trustProxy: false });
-  app = await buildApp({ db, users, config: { webDir, trustProxy: false, timeZone: 'UTC', dataDir: '' } });
+  app = await buildApp({ db, users, signIns: openSignIns({ secret: 'test-secret-'.repeat(4), trustProxy: false }), config: { webDir, trustProxy: false, timeZone: 'UTC', dataDir: '' } });
 });
 afterEach(async () => {
   await app.close();

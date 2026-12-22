@@ -6,8 +6,8 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { CaptureFields, checklist, ConsumeBody, MAX_DATES, PHOTO_KINDS, type PhotoKind, PushEndpointBody, PushSubscriptionBody, DiscardBody, ItemCreate, ItemPatch, ItemQuery, LoginBody, PasswordBody, preparednessReport, SettingsPatch, SetupCodeBody, todayIn, UserCreate, type Item, type PublicUser } from '@shelfkeeper/shared';
 import { z, ZodError, type ZodType } from 'zod';
-import { checkRequest, limitKey } from 'keeperkit/http';
-import { createLoginLimiter, type User, type Users } from './auth.ts';
+import { checkRequest } from 'keeperkit/http';
+import type { SignInLimit, User, Users } from './auth.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/index.ts';
 import { ApiFailure } from './errors.ts';
@@ -28,6 +28,8 @@ declare module 'fastify' {
 export interface AppOptions {
   db: Db;
   users: Users;
+  /** The limit on guessing at sign-in. */
+  signIns: SignInLimit;
   /** Reads captures in the background; without one, captures stay "reading" (tests). */
   reader?: CaptureReader | null;
   /** Web push; without one (or without VAPID keys) push is off. */
@@ -106,10 +108,9 @@ function userFailure(e: unknown): never {
   throw e;
 }
 
-export async function buildApp({ db, users, reader = null, push = null, config, logger = false, today }: AppOptions) {
+export async function buildApp({ db, users, signIns, reader = null, push = null, config, logger = false, today }: AppOptions) {
   const app = Fastify({ logger, trustProxy: config.trustProxy, bodyLimit: 1_000_000 });
   const todayNow = today ?? (() => todayIn(config.timeZone));
-  const limiter = createLoginLimiter();
 
   app.decorateRequest('user', null);
   // First of the hooks, so refusals and errors carry the headers too.
@@ -157,40 +158,35 @@ export async function buildApp({ db, users, reader = null, push = null, config, 
     if (req.user?.role !== 'admin') throw new ApiFailure(403, 'forbidden', 'Kun for administratorer');
     return req.user;
   };
-  // the caller's address for the limiter: behind the proxy the one it wrote, never one the caller sent
-  const ipOf = (req: FastifyRequest) => limitKey(req.raw, { trustProxy: config.trustProxy });
-  const tooMany = (req: FastifyRequest) => {
-    const wait = Math.ceil(limiter.wait(ipOf(req)) / 1000);
-    if (wait > 0) throw new ApiFailure(429, 'too_many_attempts', `For mange forkerte forsøg. Prøv igen om ${wait} s.`);
+  /**
+   * One try at signing in, within the limit on guessing. `login` is the name typed, or null for a
+   * setup code, which names no account.
+   */
+  const signIn = async (req: FastifyRequest, reply: FastifyReply, login: string | null, check: (key: string) => Promise<User | null>, wrong: ApiFailure) => {
+    const { who, wait, cookies } = await signIns.run(req.raw, login, check);
+    if (wait) {
+      const seconds = Math.ceil(wait / 1000);
+      reply.header('retry-after', seconds);
+      throw new ApiFailure(429, 'too_many_attempts', `For mange forkerte forsøg. Prøv igen om ${seconds} s.`);
+    }
+    if (!who) throw wrong;
+    reply.header('set-cookie', [users.cookieFor(req.raw, who), ...cookies]);
+    return { user: publicUser(who) };
   };
 
   app.get('/api/health', async () => ({ ok: true }));
 
   app.post('/api/auth/login', async (req, reply) => {
-    tooMany(req);
-    const body = parse(LoginBody, req.body);
-    // password checks take turns (keeperkit's cap), by the caller's address; too many at once: 503 busy
-    const user = await users.signInWithPassword(body.email, body.password, { key: ipOf(req) }).catch(userFailure);
-    if (!user) {
-      limiter.fail(ipOf(req));
-      throw new ApiFailure(401, 'wrong_credentials', 'Forkert e-mail eller adgangskode');
-    }
-    limiter.ok(ipOf(req));
-    reply.header('set-cookie', users.cookieFor(req.raw, user));
-    return { user: publicUser(user) };
+    const { email, password } = parse(LoginBody, req.body);
+    // password checks take turns (keeperkit's cap), by the visitor's address (key); too many at once: 503 busy
+    const check = (key: string) => users.signInWithPassword(email, password, { key }).catch(userFailure);
+    return signIn(req, reply, email, check, new ApiFailure(401, 'wrong_credentials', 'Forkert e-mail eller adgangskode'));
   });
 
   // A one-time setup code: signs in only to choose a password.
   app.post('/api/auth/setup', async (req, reply) => {
-    tooMany(req);
-    const user = await users.signInWithSetupCode(parse(SetupCodeBody, req.body).code);
-    if (!user) {
-      limiter.fail(ipOf(req));
-      throw new ApiFailure(401, 'wrong_code', 'Koden er forkert eller udløbet');
-    }
-    limiter.ok(ipOf(req));
-    reply.header('set-cookie', users.cookieFor(req.raw, user));
-    return { user: publicUser(user) };
+    const { code } = parse(SetupCodeBody, req.body);
+    return signIn(req, reply, null, async () => users.signInWithSetupCode(code), new ApiFailure(401, 'wrong_code', 'Koden er forkert eller udløbet'));
   });
 
   app.post('/api/auth/password', async (req, reply) => {

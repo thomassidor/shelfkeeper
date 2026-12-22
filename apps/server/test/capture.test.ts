@@ -6,7 +6,7 @@ import { createLlm, LlmError, type Llm } from 'keeperkit/llm';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
-import { openUsers } from '../src/auth.ts';
+import { openSignIns, openUsers } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
 import { CaptureReader, createReaderLlm } from '../src/reader.ts';
 
@@ -64,7 +64,7 @@ async function setup(llm: Llm | null) {
   const users = openUsers(db, { secret: 'test-secret-'.repeat(4), trustProxy: false });
   await users.add({ name: 'Anna', login: 'anna@example.com', password: 'hemmelig-kode', role: 'admin' });
   reader = new CaptureReader({ db, dataDir, llm, today: () => today, openFoodFacts: false });
-  app = await buildApp({ db, users, reader, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir }, today: () => today });
+  app = await buildApp({ db, users, signIns: openSignIns({ secret: 'test-secret-'.repeat(4), trustProxy: false }), reader, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir }, today: () => today });
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
   cookie = String(login.headers['set-cookie']).split(';')[0]!;
 }

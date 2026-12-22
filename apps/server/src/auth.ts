@@ -2,10 +2,10 @@
 // cookies live in keeperkit's `users` table in this database. There is no sign-up and no password
 // in a secret: at start the admin gets a one-time setup code in the log, and whoever signs in with
 // it chooses the admin's password. The admin adds the rest of the household the same way.
-import { createLimiter, createUsers, loadSecret as keptSecret, type User, type Users } from 'keeperkit/auth';
+import { createSignInLimit, createUsers, loadSecret as keptSecret, type SignInLimit, type User, type Users } from 'keeperkit/auth';
 import type { Db } from './db/index.ts';
 
-export type { User, Users };
+export type { SignInLimit, User, Users };
 
 export const ROLES = ['member', 'admin'];
 export const SESSION_DAYS = 90;
@@ -31,5 +31,11 @@ export function loadSecret(fromEnv: string, file: string): string {
   return fromEnv || keptSecret(file);
 }
 
-/** Wrong passwords and codes slow the next try from the same address down. */
-export const createLoginLimiter = () => createLimiter();
+/**
+ * The limit on guessing passwords and codes, by the visitor's address and by account: one for as
+ * long as the server runs. An account is slowed down, never locked, and a browser that signed in to
+ * it before (a cookie of its own, `sk_known`) isn't held up by other people's guesses.
+ */
+export function openSignIns(options: { secret: string; trustProxy: boolean; now?: () => number }): SignInLimit {
+  return createSignInLimit({ ...options, cookieName: 'sk_known', sameSite: 'Lax' });
+}
