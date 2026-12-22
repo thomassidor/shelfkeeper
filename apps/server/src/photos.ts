@@ -2,9 +2,9 @@
 // 80, turned upright from the EXIF orientation, plus a small copy for the cards.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { readFile, unlink } from 'node:fs/promises';
+import { readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import sharp, { type Sharp } from 'sharp';
+import sharp from 'sharp';
 import { ApiFailure } from './errors.ts';
 
 export const MAX_SIDE = 1600;
@@ -22,15 +22,24 @@ export const photoFile = (dataDir: string, id: string, thumb = false) => join(di
 export async function storePhoto(dataDir: string, input: Buffer): Promise<StoredPhoto> {
   mkdirSync(dir(dataDir), { recursive: true });
   const id = randomUUID();
-  let image: Sharp;
+  // Both made in memory first: a photo that can't be read is the photo's fault (400, the phone gives
+  // up on it), a disk that can't be written is ours (500, the phone tries again later).
+  let full: Buffer;
+  let thumb: Buffer;
   try {
-    image = sharp(input, { failOn: 'error' }).rotate();
-    await image.clone().metadata();
+    const image = sharp(input, { failOn: 'error' }).rotate();
+    full = await image.clone().resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+    thumb = await image.clone().resize({ width: THUMB_SIDE, height: THUMB_SIDE, fit: 'cover' }).jpeg({ quality: 75 }).toBuffer();
   } catch {
     throw new ApiFailure(400, 'bad_image', 'Billedet kunne ikke læses');
   }
-  await image.clone().resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toFile(photoFile(dataDir, id));
-  await image.clone().resize({ width: THUMB_SIDE, height: THUMB_SIDE, fit: 'cover' }).jpeg({ quality: 75 }).toFile(photoFile(dataDir, id, true));
+  try {
+    await writeFile(photoFile(dataDir, id), full);
+    await writeFile(photoFile(dataDir, id, true), thumb);
+  } catch (e) {
+    await removePhoto(dataDir, id);
+    throw e;
+  }
   return { id, path: `photos/${id}.jpg` };
 }
 

@@ -25,9 +25,10 @@ function modelSchema(node: unknown): Record<string, unknown> {
   return out;
 }
 
-/** What a known barcode remembers (table products). */
+/** A product known before reading: what its barcode remembers (table products), or the batch this is one more of. */
 export interface KnownProduct {
-  barcode: string;
+  /** null for one more of a batch without a barcode. */
+  barcode: string | null;
   name: string;
   brand: string | null;
   category: Category;
@@ -75,14 +76,21 @@ export function failedRead(reason = 'Aflæsning fejlede', known?: KnownProduct |
 // A group the model got wrong (or an answer from before groups) must not fail the whole read.
 const Answer = CaptureExtraction.extend({ supply_group: SupplyGroup.nullish().catch(null) });
 
-const EAN = /^\d{8}$|^\d{12,14}$/;
+/** A barcode as read, without spaces; null unless it is an EAN/UPC whose check digit fits, so one misread digit is caught. */
+export function validBarcode(read: string | null | undefined): string | null {
+  const code = read?.replace(/\s/g, '') ?? '';
+  if (!/^\d{8}$|^\d{12,14}$/.test(code)) return null;
+  // from the right, the digits before the check digit weigh 3, 1, 3, …
+  const sum = [...code.slice(0, -1)].reverse().reduce((n, d, i) => n + Number(d) * (i % 2 ? 1 : 3), 0);
+  return (10 - (sum % 10)) % 10 === Number(code.at(-1)) ? code : null;
+}
 
 /** A two-digit year in what was read ("12.03.27", "03/27"), as opposed to a four-digit one. */
 const twoDigitYear = (raw: string | null) => !!raw && /(^|[^\d])\d{1,2}[./\-\s]\d{2}([^\d]|$)/.test(raw) && !/\d{4}/.test(raw);
 
 /**
  * The model's answer → the batch to save. An answer that doesn't fit the schema is a failed read.
- * A known product (by barcode) wins over what the model made of the package, so only the date
+ * A known product wins over what the model made of the package, its barcode too, so only the date
  * comes from the photo.
  */
 export function interpretExtraction(raw: unknown, today: string, known?: KnownProduct | null): ReadResult {
@@ -106,8 +114,8 @@ export function interpretExtraction(raw: unknown, today: string, known?: KnownPr
     reasons.push('Årstallet er måske læst forkert');
   }
 
-  const barcode = x.barcode && EAN.test(x.barcode.replace(/\s/g, '')) ? x.barcode.replace(/\s/g, '') : known?.barcode ?? null;
   const product = known ?? null;
+  const barcode = product ? product.barcode : validBarcode(x.barcode);
   const category = product?.category ?? x.category;
   const clamp = (n: number) => Math.min(1, Math.max(0, n));
   const confidence = { product: product ? 1 : clamp(x.confidence.product), date: clamp(x.confidence.date) };
@@ -163,7 +171,7 @@ notes: kort bemærkning, hvis noget er usikkert, ellers null.`;
   if (options.known) {
     const k = options.known;
     parts.push(
-      `Kendt produkt (fra stregkoden): ${k.name}${k.brand ? `, ${k.brand}` : ''}, kategori ${k.category}${k.unit_size ? `, ${k.unit_size}` : ''}${k.supply_group ? `, beredskabsgruppe ${k.supply_group}` : ''}. Brug disse produktdata, og læg vægten på at aflæse datoen.`,
+      `Kendt produkt${k.barcode ? ' (fra stregkoden)' : ''}: ${k.name}${k.brand ? `, ${k.brand}` : ''}, kategori ${k.category}${k.unit_size ? `, ${k.unit_size}` : ''}${k.supply_group ? `, beredskabsgruppe ${k.supply_group}` : ''}. Brug disse produktdata, og læg vægten på at aflæse datoen.`,
     );
   }
   return { system, prompt: parts.join('\n') };

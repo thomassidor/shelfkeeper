@@ -89,6 +89,10 @@ describe('sign-in', () => {
     expect(busy.length).toBeGreaterThanOrEqual(2);
     expect(busy[0]!.json().error).toMatchObject({ code: 'busy', message: 'For mange logins på én gang. Prøv igen om et øjeblik.' });
   });
+  it('the default admin, whose login is no e-mail, signs in with the password they chose', async () => {
+    await users.add({ name: 'Admin', login: 'admin', password: 'hemmelig-kode', role: 'admin' });
+    expect((await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'Admin', password: 'hemmelig-kode' } })).statusCode).toBe(200);
+  });
   it('logout clears the cookie', async () => {
     const out = await app.inject({ method: 'POST', url: '/api/auth/logout', headers: { cookie } });
     expect(String(out.headers['set-cookie'])).toMatch(/Max-Age=0/);
@@ -243,6 +247,8 @@ describe('items', () => {
     expect((await add({ name: 'Øl', date_type: 'use_by', expiry_date: '2026-12-27' })).body.item.location).toBe('kælder');
     const { body } = await req('GET', '/api/overview');
     expect(body.sections.find((x: { key: string }) => x.key === 'soon').products).toHaveLength(1);
+    const bad = await req('PATCH', '/api/settings', { use_by_soon_days: 99 });
+    expect([bad.status, bad.body.error.message]).toEqual([400, 'Ugyldige data. For stor: forventede tal havde <= 60']);
   });
 });
 

@@ -74,7 +74,8 @@ export function dailyNotice(
 
 /** Sundays: how the stock and the preparedness stand. */
 export function weeklyMessage(items: Item[], report: PreparednessReport, today: string, settings: Thresholds): PushMessage {
-  const active = items.filter((i) => i.status === 'active' && !i.capture_status);
+  // A failed reading is in the house too, and to be checked; only what is still being read is left out.
+  const active = items.filter((i) => i.status === 'active' && i.capture_status !== 'reading');
   const units = active.reduce((n, i) => n + i.quantity, 0);
   const month = addMonths(today, 1);
   const expired = (i: Item) => expiryState(i, today, settings) === 'expired';

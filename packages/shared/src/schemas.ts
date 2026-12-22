@@ -96,7 +96,8 @@ export const ConsumeBody = z.object({ count: z.number().int().min(1).max(9999).d
 export const DiscardBody = z.object({ count: z.number().int().min(1).max(9999).optional() });
 
 export const LoginBody = z.object({
-  email: z.string().trim().toLowerCase().email('Skriv en gyldig e-mailadresse').max(200),
+  // an email, or the admin's login as SHELFKEEPER_ADMIN has it ("admin" by default)
+  email: z.string().trim().toLowerCase().min(1, 'Skriv din e-mail').max(200),
   password: z.string().min(1, 'Skriv din adgangskode').max(500),
 });
 
@@ -109,11 +110,13 @@ export const PushEndpointBody = z.object({ endpoint: z.string().max(1000) });
 
 /** The fields that come with the photos of a capture (multipart, so all text). */
 export const CaptureFields = z.object({
+  /** Made on the phone, one per capture: sent again after a lost answer, it isn't saved twice. */
+  id: z.string().min(8).max(64).optional(),
   /** The batch this is one more of ("Tilføj én mere"). */
   like: z.string().max(64).optional(),
   /** "Flere af den samme?" on the phone. */
   quantity: z.coerce.number().int().min(1).max(99).optional(),
-  /** With several date photos (one product, several dates): how many of each, "2,1,3". */
+  /** How many of each date, "2,1,3" (one number without a date photo). Sent when the person chose; it wins over the photo. */
   quantities: z
     .string()
     .regex(/^\d{1,2}(,\d{1,2})*$/)

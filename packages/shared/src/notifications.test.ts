@@ -82,6 +82,9 @@ describe('weeklyMessage', () => {
     expect(m.title).toBe('Ugens overblik');
     expect(m.body).toBe('7 varer på lager · 1 udløber inden for en måned · 1 skal tjekkes · beredskab 11 % (vand til 0,5 døgn)');
     expect(m.url).toBe('/#/beredskab');
+    // a failed reading is in the house, and to be checked; one still being read isn't counted yet
+    const unread = [batch({ needs_review: true, capture_status: 'failed' }), batch({ capture_status: 'reading' })];
+    expect(weeklyMessage(unread, preparednessReport([], { ...family, adults: 0 }, today), today, settings).body).toBe('1 vare på lager · intet udløber den næste måned · 1 skal tjekkes');
     const past = [batch({ expiry_date: '2026-12-01' }), batch({ date_type: 'use_by', expiry_date: '2026-12-20' }), batch({ expiry_date: '2027-01-10' })];
     expect(weeklyMessage(past, preparednessReport(past, family, today), today, settings).body).toMatch(
       /^3 varer på lager · 1 over sidste anvendelsesdato · 1 over bedst før · 1 udløber inden for en måned/,

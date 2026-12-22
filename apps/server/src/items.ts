@@ -1,7 +1,7 @@
 // Batches in the store: one row per product with the same date. Every change is written to
 // audit_log with the user who made it.
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   byPhotoKind,
   compareByExpiry,
@@ -24,7 +24,7 @@ import {
 import type { z } from 'zod';
 import type { Db } from './db/index.ts';
 import { auditLog, items, photos } from './db/schema.ts';
-import { ApiFailure, notFound } from './errors.ts';
+import { ApiFailure, notFound, stillReading } from './errors.ts';
 import { rememberProduct } from './products.ts';
 
 type Row = typeof items.$inferSelect;
@@ -94,8 +94,13 @@ export function createItem(db: Db, userId: number, input: z.output<typeof ItemCr
   return getItem(db, id);
 }
 
+/** What a barcode remembers about its product. */
+const PRODUCT_FIELDS = ['barcode', 'name', 'brand', 'category', 'unit_size', 'supply_group'] as const;
+
 export function updateItem(db: Db, userId: number, id: string, patch: z.output<typeof ItemPatch>): Item {
   const before = getItem(db, id);
+  // The reading fills in every field when it is done: a change made meanwhile would be lost.
+  if (before.capture_status === 'reading') throw stillReading();
   const next: Partial<Row> = { ...patch, updated_at: new Date().toISOString() };
   const dateType = patch.date_type ?? before.date_type;
   if (dateType === 'none') {
@@ -109,13 +114,17 @@ export function updateItem(db: Db, userId: number, id: string, patch: z.output<t
   }
   // Approved by a person: a failed reading no longer keeps it out of the products and notifications.
   if (patch.needs_review === false) {
+    const date = next.expiry_date !== undefined ? next.expiry_date : before.expiry_date;
+    if (dateType !== 'none' && !date) throw new ApiFailure(400, 'date_missing', 'Vælg en dato, eller sæt datotypen til "Ingen dato".');
     next.review_reason = null;
     if (before.capture_status === 'failed') next.capture_status = null;
   }
   if (patch.status) next.closed_at = patch.status === 'active' ? null : new Date().toISOString();
   db.update(items).set(next).where(eq(items.id, id)).run();
   const after = getItem(db, id);
-  if (after.barcode && !after.needs_review) rememberProduct(db, after);
+  // Only a change to the product itself (or approving it): an older batch may still have the old name.
+  const corrected = patch.needs_review === false || PRODUCT_FIELDS.some((k) => after[k] !== before[k]);
+  if (corrected && after.barcode && !after.needs_review) rememberProduct(db, after);
   const changed = Object.fromEntries(Object.keys(patch).map((k) => [k, (patch as Record<string, unknown>)[k]]));
   audit(db, userId, 'item.update', id, changed);
   return getItem(db, id);
@@ -124,6 +133,7 @@ export function updateItem(db: Db, userId: number, id: string, patch: z.output<t
 /** Uses `count` units; at none left the batch is consumed. */
 export function consumeItem(db: Db, userId: number, id: string, count: number): Item {
   const item = getItem(db, id);
+  if (item.capture_status === 'reading') throw stillReading();
   const quantity = Math.max(0, item.quantity - count);
   const now = new Date().toISOString();
   db.update(items)
@@ -150,7 +160,7 @@ export function discardItem(db: Db, userId: number, id: string, count?: number):
 /** A new batch with the same product and date ("Kopiér parti"). */
 export function duplicateItem(db: Db, userId: number, id: string): Item {
   const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, photos: _p, ...rest } = getItem(db, id);
-  if (rest.capture_status === 'reading') throw new ApiFailure(409, 'still_reading', 'Varen bliver stadig aflæst. Prøv igen om lidt.');
+  if (rest.capture_status === 'reading') throw stillReading();
   const newId = randomUUID();
   // The copy has no photos of its own, so no reading state either.
   db.insert(items)
@@ -177,6 +187,11 @@ export function buildOverview(list: Item[], today: string, settings: Settings): 
   };
 }
 
+/** The batches already made from a capture the phone sends again. */
+export function itemsOfCapture(db: Db, captureId: string): Item[] {
+  return withPhotos(db, db.select().from(items).where(eq(items.capture_id, captureId)).orderBy(sql`rowid`).all());
+}
+
 /**
  * A batch made from photos: saved at once as "reading", filled in when the reading is done. Where it
  * stands and how many there are come from the person when they gave them, else from `like` (the
@@ -186,7 +201,7 @@ export function createCaptureItem(
   db: Db,
   userId: number,
   photoIds: { id: string; path: string; kind: PhotoKind }[],
-  o: { defaultLocation: Item['location']; like?: Item | null; location?: Item['location']; quantity?: number },
+  o: { defaultLocation: Item['location']; like?: Item | null; location?: Item['location']; quantity?: number; captureId?: string },
 ): Item {
   const like = o.like;
   const id = randomUUID();
@@ -204,6 +219,9 @@ export function createCaptureItem(
         quantity: o.quantity ?? 1,
         date_type: like?.date_type ?? 'best_before',
         capture_status: 'reading',
+        capture_id: o.captureId ?? null,
+        quantity_given: o.quantity !== undefined,
+        product_known: !!like && !like.needs_review && like.capture_status === null,
         created_by: userId,
       })
       .run();
@@ -215,6 +233,11 @@ export function createCaptureItem(
 
 /** Saves what was read. The batch is kept even when it needs a person to check it. */
 export function applyRead(db: Db, id: string, read: ReadResult, failed = false): Item {
+  if (getItem(db, id).status !== 'active') {
+    // discarded while it was being read: it stays as it was closed
+    db.update(items).set({ capture_status: null }).where(eq(items.id, id)).run();
+    return getItem(db, id);
+  }
   db.update(items)
     .set({ ...read, capture_status: failed ? 'failed' : null, updated_at: new Date().toISOString() })
     .where(eq(items.id, id))

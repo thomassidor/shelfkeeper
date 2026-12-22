@@ -34,12 +34,18 @@ export const items = sqliteTable(
     ai_confidence: real('ai_confidence'),
     /** reading: photos are being read; failed: reading gave up (needs_review is set); null: done or by hand. */
     capture_status: text('capture_status', { enum: ['reading', 'failed'] }),
+    /** The phone's id for the capture it came from (one per capture, several batches with several dates). */
+    capture_id: text('capture_id'),
+    /** The person said how many: the reading doesn't change it. */
+    quantity_given: integer('quantity_given', { mode: 'boolean' }).notNull().default(false),
+    /** One more of a batch whose product is right: only the date is read. */
+    product_known: integer('product_known', { mode: 'boolean' }).notNull().default(false),
     created_by: integer('created_by'),
     created_at: text('created_at').notNull().default(now),
     updated_at: text('updated_at').notNull().default(now),
     closed_at: text('closed_at'),
   },
-  (t) => [index('items_status_expiry').on(t.status, t.expiry_date), index('items_barcode').on(t.barcode)],
+  (t) => [index('items_status_expiry').on(t.status, t.expiry_date), index('items_barcode').on(t.barcode), index('items_capture').on(t.capture_id)],
 );
 
 export const photos = sqliteTable('photos', {

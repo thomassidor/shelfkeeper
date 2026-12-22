@@ -54,7 +54,7 @@ it back).
 - **Familien** (in Indstillinger): adults, children by birth month, pets, warm or cold meals,
   diet and the number of days. The targets are worked out from it.
 - **On the home screen** (Safari → Del → Føj til hjemmeskærm; Overblik shows how until it's done):
-  the app opens without a network and shows the last stock it saw, read-only, with "Offline – viser
+  the app opens without a network (or with the server down) and shows the last stock it saw, read-only, with "Offline – viser
   data fra kl. 14:32". Photos taken offline wait on the phone and are sent when the network is
   back. Notifications (Indstillinger → Slå notifikationer til, then "Send en test"): one each
   morning (08:00 by default) when something has newly reached "Brug snart" or its date, and an

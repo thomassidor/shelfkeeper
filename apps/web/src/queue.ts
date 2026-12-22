@@ -1,7 +1,8 @@
-// Photos taken without a network wait here (IndexedDB, on the phone) and are sent when it is back:
-// when the app opens, comes to the front or goes online. iOS has no background sync, so they wait
-// until the app is opened again.
+// Photos on their way to the server are kept here (IndexedDB, on the phone) until it has them, so
+// none are lost when iOS closes the app or there is no network. What is left is sent when the app
+// opens, comes to the front or goes online: iOS has no background sync.
 export interface Pending {
+  /** Goes with the upload: the server saves a capture sent twice only once. */
   id: string;
   front: Blob | null;
   barcode?: Blob | null;
@@ -43,8 +44,12 @@ async function tx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => I
   }
 }
 
+/** An id for a capture; randomUUID is there over HTTPS only. */
+export const newId = (): string =>
+  crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 export const queue = {
-  add: (p: Omit<Pending, 'id' | 'created'>) => tx('readwrite', (s) => s.put({ ...p, id: crypto.randomUUID(), created: new Date().toISOString() })),
+  add: (p: Omit<Pending, 'created'>) => tx('readwrite', (s) => s.put({ ...p, created: new Date().toISOString() })),
   all: async () => ((await tx('readonly', (s) => s.getAll())) as Pending[]).sort((a, b) => a.created.localeCompare(b.created)),
   remove: (id: string) => tx('readwrite', (s) => s.delete(id)),
   clear: () => tx('readwrite', (s) => s.clear()),

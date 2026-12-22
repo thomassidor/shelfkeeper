@@ -105,12 +105,38 @@ export function ItemForm({ id }: { id?: string }) {
     }
   }, [id]);
 
+  // Still being read: nothing to edit yet (the reading fills in every field), so wait for it here.
+  const reading = item?.capture_status === 'reading';
+  useEffect(() => {
+    if (!id || !reading) return;
+    const timer = window.setInterval(() => {
+      api.item(id).then(
+        (r) => {
+          setItem(r.item);
+          setDraft(fromItem(r.item));
+        },
+        () => {},
+      );
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [id, reading]);
+
   if (!draft) return error ? <ErrorBox error={error} /> : <div className="splash" aria-busy="true" />;
+  const closed = item && item.status !== 'active';
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft({ ...draft, [key]: value });
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  /** Saves the form as it is; with `approve` ("Godkend") it is also right now, and leaves the queue. */
+  async function save(approve: boolean) {
     if (!draft) return;
+    if (!draft.name.trim()) {
+      setError('Skriv et navn.');
+      return;
+    }
+    const quantity = Number(draft.quantity);
+    if (draft.quantity.trim() === '' || !Number.isInteger(quantity) || (quantity < 1 && !closed)) {
+      setError('Antal skal være mindst 1. Er partiet tomt, så tryk "Brugt én" eller "Kassér hele partiet".');
+      return;
+    }
     const expiry = draftDate(draft);
     if (draft.date_type !== 'none' && !expiry) {
       setError('Vælg en dato, eller sæt datotypen til "Ingen dato".');
@@ -120,7 +146,7 @@ export function ItemForm({ id }: { id?: string }) {
       name: draft.name,
       brand: draft.brand || null,
       category: draft.category,
-      quantity: Number(draft.quantity) || 1,
+      quantity,
       unit_size: draft.unit_size || null,
       location: draft.location,
       supply_group: draft.supply_group || null,
@@ -132,10 +158,10 @@ export function ItemForm({ id }: { id?: string }) {
     setError('');
     try {
       if (item) {
-        const r = await api.update(item.id, body);
+        const r = await api.update(item.id, approve ? { ...body, needs_review: false } : body);
         setItem(r.item);
         setDraft(fromItem(r.item));
-        toast('Gemt');
+        toast(approve ? 'Godkendt' : 'Gemt');
       } else {
         await api.create(body);
         toast(`${body.name} er tilføjet`);
@@ -149,14 +175,10 @@ export function ItemForm({ id }: { id?: string }) {
     }
   }
 
-  async function act(what: 'approve' | 'duplicate' | 'discard' | 'consume') {
+  async function act(what: 'duplicate' | 'discard' | 'consume') {
     if (!item) return;
     try {
-      if (what === 'approve') {
-        const r = await api.update(item.id, { needs_review: false });
-        setItem(r.item);
-        toast('Godkendt');
-      } else if (what === 'duplicate') {
+      if (what === 'duplicate') {
         const r = await api.duplicate(item.id);
         toast('Partiet er kopieret');
         go(href.item(r.item.id));
@@ -174,8 +196,6 @@ export function ItemForm({ id }: { id?: string }) {
       setError((err as Error).message);
     }
   }
-
-  const closed = item && item.status !== 'active';
 
   return (
     <>
@@ -204,18 +224,18 @@ export function ItemForm({ id }: { id?: string }) {
           ))}
         </div>
       )}
-      {item?.capture_status === 'reading' && <p className="closed-note">Aflæser billedet …</p>}
+      {reading && <p className="closed-note">Aflæser billedet … Du kan rette felterne, når det er læst.</p>}
       {item?.needs_review && (
         <div className="review-banner">
           <p>{item.review_reason ?? 'Varen skal tjekkes.'}</p>
-          <button type="button" className="primary" onClick={() => act('approve')}>
+          <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>
             Godkend
           </button>
         </div>
       )}
       {closed && <p className="closed-note">Partiet er {item.status === 'consumed' ? 'brugt' : 'kasseret'}.</p>}
 
-      <form className="item-form" onSubmit={submit}>
+      {!reading && <form className="item-form" noValidate onSubmit={(e: FormEvent) => (e.preventDefault(), save(false))}>
         <label>
           Navn
           <input value={draft.name} onChange={(e) => set('name', e.target.value)} required maxLength={120} placeholder="fx Hakkede tomater" />
@@ -246,7 +266,7 @@ export function ItemForm({ id }: { id?: string }) {
             <input
               type="number"
               inputMode="numeric"
-              min={item ? 0 : 1}
+              min={closed ? 0 : 1}
               max={9999}
               value={draft.quantity}
               onChange={(e) => set('quantity', e.target.value)}
@@ -318,10 +338,11 @@ export function ItemForm({ id }: { id?: string }) {
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Gemmer …' : item ? 'Gem ændringer' : 'Tilføj vare'}
         </button>
-      </form>
+      </form>}
 
       {item && !closed && (
         <div className="detail-actions">
+          {!reading && <>
           <button type="button" onClick={() => act('consume')}>
             Brugt én
           </button>
@@ -331,6 +352,7 @@ export function ItemForm({ id }: { id?: string }) {
           <button type="button" className="span-all primary" onClick={() => capture.start({ id: item.id, name: item.name })}>
             Tilføj én mere (billede af datoen)
           </button>
+          </>}
           <button type="button" className="danger" onClick={() => act('discard')}>
             Kassér hele partiet
           </button>

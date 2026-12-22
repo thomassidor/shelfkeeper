@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { api, onUnauthorized, type User } from './api.ts';
+import { useCallback, useEffect, useState } from 'react';
+import { api, type ApiError, onUnauthorized, type User } from './api.ts';
 import { useCapture } from './capture.tsx';
+import { ErrorBox } from './components.tsx';
 import { ReviewQueue } from './screens/ReviewQueue.tsx';
 import { href, useRoute } from './router.ts';
 import { Inventory } from './screens/Inventory.tsx';
@@ -19,14 +20,34 @@ export function App() {
   const route = useRoute();
   const capture = useCapture();
 
-  useEffect(() => {
-    onUnauthorized.current = () => setUser(null);
+  // Only the server's "not signed in" leads to the sign-in page; when it doesn't answer, try again.
+  const [unreachable, setUnreachable] = useState('');
+  const load = useCallback(() => {
+    setUnreachable('');
     api.me().then(
       (r) => setUser(r.user),
-      () => setUser(null),
+      (e: ApiError) => (e.status === 401 ? setUser(null) : setUnreachable(e.message)),
     );
   }, []);
+  useEffect(() => {
+    onUnauthorized.current = () => setUser(null);
+    load();
+  }, [load]);
 
+  // Photos that waited for someone to sign in (or to choose a password) can go now.
+  const ready = !!user && !user.mustSetPassword;
+  const { flush } = capture;
+  useEffect(() => {
+    if (ready) flush();
+  }, [ready, flush]);
+
+  if (user === undefined && unreachable) {
+    return (
+      <main className="screen">
+        <ErrorBox error={`Shelfkeeper kan ikke få fat i serveren. ${unreachable}`} retry={load} />
+      </main>
+    );
+  }
   if (user === undefined) return <div className="splash" aria-busy="true" />;
   if (user === null) return <Login onLogin={setUser} />;
   if (user.mustSetPassword) return <ChoosePassword user={user} onDone={setUser} onCancel={() => setUser(null)} />;

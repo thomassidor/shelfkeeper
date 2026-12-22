@@ -1,14 +1,14 @@
 // Photographing a batch: "+" opens a guided camera (camera.tsx) with three steps, the item, its
 // barcode and its date, the last two skippable. One product with several dates repeats the date
 // step: each date becomes its own batch. Then "Gemt": how many of each and where they stand, and on
-// to the next item. The photos are sent when you go on, shrunk to ~1600 px; the reading happens on
-// the server and the overview shows "Aflæser …" until it's done. Without a network they wait on the
-// phone (queue.ts) and are sent when it is back. The first time, a short intro says what's coming.
+// to the next item. When you go on, the photos (shrunk to ~1600 px) are kept on the phone (queue.ts)
+// until the server has them, so without a network they wait there; the reading happens on the server
+// and the overview shows "Aflæser …" until it's done. The first time, a short intro says what's coming.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LOCATION_LABELS, type Location, type PhotoKind } from '@shelfkeeper/shared/web';
 import { api } from './api.ts';
 import { Camera, type Shot } from './camera.tsx';
-import { queue, type Pending } from './queue.ts';
+import { newId, queue, type Pending } from './queue.ts';
 import { go, href } from './router.ts';
 import { useToast } from './toast.tsx';
 
@@ -17,9 +17,17 @@ const MAX_DATES = 10;
 const INTRO_SEEN = 'shelfkeeper.capture-intro';
 
 /** No network, or an answer that may pass (a server error, signed out): worth trying again later, unlike a refusal. */
-class NoNetwork extends Error {}
+class NoNetwork extends Error {
+  /** The server answered with an error about this one: the others waiting may still get through. */
+  readonly onlyThis: boolean;
+  constructor(message: string, onlyThis = false) {
+    super(message);
+    this.onlyThis = onlyThis;
+  }
+}
 
 interface Upload {
+  id: string;
   front: Blob | null;
   barcode: Blob | null;
   dates: Blob[];
@@ -30,6 +38,7 @@ interface Upload {
 
 async function upload(u: Upload): Promise<string[]> {
   const form = new FormData();
+  form.append('id', u.id);
   if (u.front) form.append('front', u.front, 'front.jpg');
   if (u.barcode) form.append('barcode', u.barcode, 'barcode.jpg');
   u.dates.forEach((d, i) => form.append('date', d, `date-${i + 1}.jpg`));
@@ -44,14 +53,15 @@ async function upload(u: Upload): Promise<string[]> {
   }
   const body = await res.json().catch(() => null);
   // a proxy without the server behind it, or a server error that may pass: try again later
-  if (res.status >= 500 || res.status === 408 || res.status === 429) throw new NoNetwork(body?.error?.message ?? 'Serveren svarer ikke');
-  // signed out meanwhile: keep it until someone signs in again
-  if (res.status === 401) throw new NoNetwork('Ikke logget ind');
+  if (res.status >= 500 || res.status === 408 || res.status === 429) throw new NoNetwork(body?.error?.message ?? 'Serveren svarer ikke', res.status === 500);
+  // signed out meanwhile, or a password still to choose: keep it until someone is signed in
+  if (res.status === 401 || body?.error?.code === 'must_set_password') throw new NoNetwork('Ikke logget ind');
   if (!res.ok) throw new Error(body?.error?.message ?? `Fejl ${res.status}`);
   return (body.itemIds as string[] | undefined) ?? [body.itemId as string];
 }
 
 const fromQueue = (p: Pending): Upload => ({
+  id: p.id,
   front: p.front,
   barcode: p.barcode ?? null,
   dates: p.dates ?? (p.date ? [p.date] : []),
@@ -67,8 +77,10 @@ interface CaptureApi {
   version: number;
   /** Captures waiting for a network. */
   pending: number;
+  /** Sends what is waiting. */
+  flush: () => void;
 }
-const Ctx = createContext<CaptureApi>({ start: () => {}, version: 0, pending: 0 });
+const Ctx = createContext<CaptureApi>({ start: () => {}, version: 0, pending: 0, flush: () => {} });
 export const useCapture = () => useContext(Ctx);
 
 type Like = { id: string; name: string };
@@ -80,8 +92,10 @@ interface Draft {
   dates: { shot: Shot; quantity: number }[];
   /** How many, when there is no date photo. */
   quantity: number;
+  /** The person set a count: it wins over a multipack on the photo. */
+  counted: boolean;
 }
-const emptyDraft = (): Draft => ({ front: null, barcode: null, dates: [], quantity: 1 });
+const emptyDraft = (): Draft => ({ front: null, barcode: null, dates: [], quantity: 1, counted: false });
 
 type Flow =
   | { kind: 'idle' }
@@ -105,11 +119,15 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(0);
   const flushing = useRef(false);
+  /** Being sent right now by `send`: kept in the queue, but not waiting. */
+  const sending = useRef(new Set<string>());
   /** Products saved since "+" was tapped: "Vare 3 i træk". */
   const run = useRef(0);
   const defaultPlace = useRef<Location>('forrådskammer');
 
-  /** Sends what is waiting, oldest first; stops at the first one that still can't get through. */
+  const countWaiting = useCallback(async () => setPending((await queue.all()).filter((p) => !sending.current.has(p.id)).length), []);
+
+  /** Sends what is waiting, oldest first; stops when there is no way through, not at one the server can't take. */
   const flush = useCallback(async () => {
     if (flushing.current) return;
     flushing.current = true;
@@ -117,18 +135,22 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       const waiting = await queue.all();
       let sent = 0;
       for (const p of waiting) {
+        if (sending.current.has(p.id)) continue;
         try {
           await upload(fromQueue(p));
           await queue.remove(p.id);
           sent++;
         } catch (e) {
-          if (e instanceof NoNetwork) break;
+          if (e instanceof NoNetwork) {
+            if (e.onlyThis) continue;
+            break;
+          }
           // refused for good (e.g. the batch it was "one more" of is gone): drop it, say so
           await queue.remove(p.id);
           toast(`Et ventende billede blev afvist: ${(e as Error).message}`);
         }
       }
-      setPending((await queue.all()).length);
+      await countWaiting();
       if (sent) {
         toast(sent === 1 ? 'Den ventende vare er sendt' : `${sent} ventende varer er sendt`);
         setVersion((v) => v + 1);
@@ -138,7 +160,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     } finally {
       flushing.current = false;
     }
-  }, [toast]);
+  }, [toast, countWaiting]);
 
   useEffect(() => {
     flush();
@@ -151,28 +173,36 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     };
   }, [flush]);
 
-  /** Sends one product's photos, or keeps them on the phone without a network. Doesn't block. */
+  /**
+   * Sends one product's photos. They are kept on the phone first and removed when the server has them:
+   * iOS may close the app halfway, and then they are sent next time. Doesn't block.
+   */
   const send = useCallback(
-    async (u: Upload, then?: () => void) => {
+    async (photos: Omit<Upload, 'id'>, then?: () => void) => {
+      const u: Upload = { ...photos, id: newId() };
+      sending.current.add(u.id);
+      const kept = await queue.add(u).then(
+        () => true,
+        () => false, // no IndexedDB (private mode), or no room
+      );
+      const forgetKept = () => (kept ? queue.remove(u.id).catch(() => {}) : undefined);
       try {
         await upload(u);
+        await forgetKept();
         setVersion((v) => v + 1);
         then?.();
       } catch (e) {
-        if (e instanceof NoNetwork) {
-          try {
-            await queue.add({ front: u.front, barcode: u.barcode, dates: u.dates, quantities: u.quantities, location: u.location, like: u.like });
-            setPending((n) => n + 1);
-            toast(e.message === 'Ingen forbindelse' ? 'Ingen forbindelse: varen sendes, når der er net igen.' : `${e.message}. Varen sendes igen senere.`);
-          } catch {
-            toast('Ingen forbindelse, og billederne kunne ikke gemmes på telefonen.');
-          }
-        } else {
+        if (!(e instanceof NoNetwork)) {
+          await forgetKept();
           toast((e as Error).message);
-        }
+        } else if (!kept) toast('Ingen forbindelse, og billederne kunne ikke gemmes på telefonen.');
+        else toast(e.message === 'Ingen forbindelse' ? 'Ingen forbindelse: varen sendes, når der er net igen.' : `${e.message}. Varen sendes igen senere.`);
+      } finally {
+        sending.current.delete(u.id);
+        countWaiting().catch(() => {});
       }
     },
-    [toast],
+    [toast, countWaiting],
   );
 
   const start = useCallback((like?: Like) => {
@@ -208,7 +238,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         front: d.front?.blob ?? null,
         barcode: d.barcode?.blob ?? null,
         dates: d.dates.map((x) => x.shot.blob),
-        quantities: d.dates.length ? d.dates.map((x) => x.quantity) : [d.quantity],
+        // one date and an untouched "1": a multipack on the photo may still say how many
+        quantities: d.dates.length > 1 || d.counted ? (d.dates.length ? d.dates.map((x) => x.quantity) : [d.quantity]) : undefined,
         location: f.location,
       });
       forget(d);
@@ -329,7 +360,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ start, version, pending }}>
+    <Ctx.Provider value={{ start, version, pending, flush }}>
       {children}
       {view}
     </Ctx.Provider>
@@ -396,7 +427,7 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
   const places = PLACES.includes(location) ? PLACES : [...PLACES, location];
   const shared = [draft.front, draft.barcode].filter((s): s is Shot => !!s);
   const several = draft.dates.length > 1;
-  const setDate = (i: number, quantity: number) => onChange({ ...draft, dates: draft.dates.map((x, j) => (j === i ? { ...x, quantity } : x)) });
+  const setDate = (i: number, quantity: number) => onChange({ ...draft, counted: true, dates: draft.dates.map((x, j) => (j === i ? { ...x, quantity } : x)) });
   const removeDate = (i: number) => {
     URL.revokeObjectURL(draft.dates[i]!.shot.url);
     onChange({ ...draft, dates: draft.dates.filter((_, j) => j !== i) });
@@ -449,7 +480,7 @@ function Saved({ draft, location, count, onChange, onPlace, onAnotherDate, onNex
         <section className="saved-dates" aria-label="Antal">
           <div className="stepper-row">
             <h2>Flere af den samme?</h2>
-            <Stepper value={draft.quantity} onChange={(quantity) => onChange({ ...draft, quantity })} />
+            <Stepper value={draft.quantity} onChange={(quantity) => onChange({ ...draft, quantity, counted: true })} />
           </div>
         </section>
       )}
