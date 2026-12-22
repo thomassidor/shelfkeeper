@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, type Item } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { DatePhoto, ErrorBox } from '../components.tsx';
+import { choices, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -83,13 +83,7 @@ export function ReviewQueue() {
         <fieldset>
           <legend>Dato</legend>
           {current.photos.length > 0 ? <DatePhoto photos={current.photos} raw={current.date_raw} /> : <p className="hint">Ingen billeder.</p>}
-          <div className="segmented" role="radiogroup" aria-label="Datotype">
-            {DATE_TYPES.map((t) => (
-              <button type="button" key={t} role="radio" aria-checked={draft.date_type === t} onClick={() => setDraft({ ...draft, date_type: t })}>
-                {DATE_TYPE_LABELS[t]}
-              </button>
-            ))}
-          </div>
+          <Segmented aria-label="Datotype" options={choices(DATE_TYPES, DATE_TYPE_LABELS)} value={draft.date_type} onChange={(date_type) => setDraft({ ...draft, date_type })} />
           {draft.date_type !== 'none' && (
             <input type="date" value={draft.expiry_date} onChange={(e) => setDraft({ ...draft, expiry_date: e.target.value })} aria-label="Dato" />
           )}
@@ -101,11 +95,7 @@ export function ReviewQueue() {
         <label>
           Kategori
           <select value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Item['category'] })}>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABELS[c]}
-              </option>
-            ))}
+            <Options values={CATEGORIES} labels={CATEGORY_LABELS} />
           </select>
         </label>
         <button type="submit" className="primary">

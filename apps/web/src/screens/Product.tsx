@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, toCheck, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { ErrorBox, toneOf } from '../components.tsx';
+import { BackLink, ErrorBox, toneOf } from '../components.tsx';
 import { useRefresh } from '../refresh.ts';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
@@ -58,28 +58,14 @@ export function ProductScreen({ productKey }: { productKey: string }) {
     }
   }
 
-  const back = (
-    <a
-      className="back"
-      href={href.overview}
-      aria-label="Tilbage"
-      onClick={(e) => {
-        if (history.length > 1) {
-          e.preventDefault();
-          history.back();
-        }
-      }}
-    >
-      ‹
-    </a>
-  );
-
   if (error) return <ErrorBox error={error} retry={load} />;
   if (product === undefined) return <div className="splash" aria-busy="true" />;
   if (product === null) {
     return (
       <>
-        <header className="top">{back}</header>
+        <header className="top">
+          <BackLink />
+        </header>
         <div className="empty">
           <span className="big" aria-hidden="true">
             0
@@ -105,7 +91,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
   return (
     <>
       <header className="top">
-        {back}
+        <BackLink />
         <h1>{product.name}</h1>
       </header>
 

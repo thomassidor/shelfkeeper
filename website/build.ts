@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'website');
-export const OUT = path.join(SITE, '_site');
+const OUT = path.join(SITE, '_site');
 
 /** Where each file the page uses comes from. Add a line when the page uses a new one. */
 export const FILES: Record<string, string> = {

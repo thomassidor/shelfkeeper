@@ -13,7 +13,6 @@ export interface Pending {
   quantities?: number[];
   location?: string;
   like?: string;
-  likeName?: string;
   created: string;
 }
 
@@ -52,5 +51,4 @@ export const queue = {
   add: (p: Omit<Pending, 'created'>) => tx('readwrite', (s) => s.put({ ...p, created: new Date().toISOString() })),
   all: async () => ((await tx('readonly', (s) => s.getAll())) as Pending[]).sort((a, b) => a.created.localeCompare(b.created)),
   remove: (id: string) => tx('readwrite', (s) => s.delete(id)),
-  clear: () => tx('readwrite', (s) => s.clear()),
 };

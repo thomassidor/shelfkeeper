@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
+  DATE_PRECISIONS,
   DATE_TYPE_LABELS,
   DATE_TYPES,
   LOCATIONS,
@@ -15,11 +16,10 @@ import {
   type DatePrecision,
   type DateType,
   type Item,
-  type Settings,
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { DatePhoto, ErrorBox } from '../components.tsx';
+import { BackLink, choices, DatePhoto, ErrorBox, FormError, Options, Segmented } from '../components.tsx';
 import { go, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -39,13 +39,15 @@ interface Draft {
   year: string; // yyyy
 }
 
-const empty = (s?: Settings): Draft => ({
+const PRECISION_LABELS: Record<DatePrecision, string> = { day: 'Dag', month: 'Kun måned', year: 'Kun år' };
+
+const empty = (): Draft => ({
   name: '',
   brand: '',
   category: 'konserves',
   quantity: '1',
   unit_size: '',
-  location: s?.default_location ?? 'forrådskammer',
+  location: 'forrådskammer',
   supply_group: '',
   date_type: 'best_before',
   precision: 'day',
@@ -90,16 +92,15 @@ export function ItemForm({ id }: { id?: string }) {
   const [draft, setDraft] = useState<Draft | null>(id ? null : empty());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** The batch as the server has it now, and the form filled in from it. */
+  const show = (r: { item: Item }) => {
+    setItem(r.item);
+    setDraft(fromItem(r.item));
+  };
 
   useEffect(() => {
     if (id) {
-      api.item(id).then(
-        (r) => {
-          setItem(r.item);
-          setDraft(fromItem(r.item));
-        },
-        (e: Error) => setError(e.message),
-      );
+      api.item(id).then(show, (e: Error) => setError(e.message));
     } else {
       api.settings().then((r) => setDraft((d) => (d && !d.name ? { ...d, location: r.settings.default_location } : d)), () => {});
     }
@@ -110,13 +111,7 @@ export function ItemForm({ id }: { id?: string }) {
   useEffect(() => {
     if (!id || !reading) return;
     const timer = window.setInterval(() => {
-      api.item(id).then(
-        (r) => {
-          setItem(r.item);
-          setDraft(fromItem(r.item));
-        },
-        () => {},
-      );
+      api.item(id).then(show, () => {});
     }, 2000);
     return () => window.clearInterval(timer);
   }, [id, reading]);
@@ -159,8 +154,7 @@ export function ItemForm({ id }: { id?: string }) {
     try {
       if (item) {
         const r = await api.update(item.id, approve ? { ...body, needs_review: false } : body);
-        setItem(r.item);
-        setDraft(fromItem(r.item));
+        show(r);
         toast(approve ? 'Godkendt' : 'Gemt');
       } else {
         await api.create(body);
@@ -184,8 +178,7 @@ export function ItemForm({ id }: { id?: string }) {
         go(href.item(r.item.id));
       } else if (what === 'consume') {
         const r = await api.consume(item.id, 1);
-        setItem(r.item);
-        setDraft(fromItem(r.item));
+        show(r);
         toast(r.item.status === 'consumed' ? 'Sidste er brugt' : 'Én er brugt');
       } else {
         await api.discard(item.id);
@@ -200,19 +193,7 @@ export function ItemForm({ id }: { id?: string }) {
   return (
     <>
       <header className="top">
-        <a
-          className="back"
-          href={href.overview}
-          aria-label="Tilbage"
-          onClick={(e) => {
-            if (history.length > 1) {
-              e.preventDefault();
-              history.back();
-            }
-          }}
-        >
-          ‹
-        </a>
+        <BackLink />
         <h1>{item ? item.name : 'Ny vare'}</h1>
       </header>
 
@@ -254,11 +235,7 @@ export function ItemForm({ id }: { id?: string }) {
           <label>
             Kategori
             <select value={draft.category} onChange={(e) => set('category', e.target.value as Draft['category'])}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
+              <Options values={CATEGORIES} labels={CATEGORY_LABELS} />
             </select>
           </label>
           <label>
@@ -278,22 +255,14 @@ export function ItemForm({ id }: { id?: string }) {
           <label>
             Placering
             <select value={draft.location} onChange={(e) => set('location', e.target.value as Draft['location'])}>
-              {LOCATIONS.map((l) => (
-                <option key={l} value={l}>
-                  {LOCATION_LABELS[l]}
-                </option>
-              ))}
+              <Options values={LOCATIONS} labels={LOCATION_LABELS} />
             </select>
           </label>
           <label>
             Beredskab
             <select value={draft.supply_group ?? ''} onChange={(e) => set('supply_group', e.target.value as Draft['supply_group'])}>
               <option value="">{autoGroupLabel(draft.category)}</option>
-              {SUPPLY_GROUPS.map((g) => (
-                <option key={g} value={g}>
-                  {SUPPLY_GROUP_LABELS[g]}
-                </option>
-              ))}
+              <Options values={SUPPLY_GROUPS} labels={SUPPLY_GROUP_LABELS} />
             </select>
           </label>
         </div>
@@ -301,22 +270,10 @@ export function ItemForm({ id }: { id?: string }) {
         <fieldset>
           <legend>Dato</legend>
           {item?.needs_review && item.photos.length > 0 && <DatePhoto photos={item.photos} raw={item.date_raw} />}
-          <div className="segmented" role="radiogroup" aria-label="Datotype">
-            {DATE_TYPES.map((t) => (
-              <button type="button" key={t} role="radio" aria-checked={draft.date_type === t} onClick={() => set('date_type', t)}>
-                {DATE_TYPE_LABELS[t]}
-              </button>
-            ))}
-          </div>
+          <Segmented aria-label="Datotype" options={choices(DATE_TYPES, DATE_TYPE_LABELS)} value={draft.date_type} onChange={(t) => set('date_type', t)} />
           {draft.date_type !== 'none' && (
             <>
-              <div className="segmented small" role="radiogroup" aria-label="Hvor præcis er datoen">
-                {(['day', 'month', 'year'] as const).map((p) => (
-                  <button type="button" key={p} role="radio" aria-checked={draft.precision === p} onClick={() => set('precision', p)}>
-                    {p === 'day' ? 'Dag' : p === 'month' ? 'Kun måned' : 'Kun år'}
-                  </button>
-                ))}
-              </div>
+              <Segmented small aria-label="Hvor præcis er datoen" options={choices(DATE_PRECISIONS, PRECISION_LABELS)} value={draft.precision} onChange={(p) => set('precision', p)} />
               {draft.precision === 'day' && <input type="date" value={draft.day} onChange={(e) => set('day', e.target.value)} aria-label="Dato" />}
               {draft.precision === 'month' && (
                 <input type="month" value={draft.month} onChange={(e) => set('month', e.target.value)} aria-label="Måned" placeholder="åååå-mm" />
@@ -330,11 +287,7 @@ export function ItemForm({ id }: { id?: string }) {
           {item?.date_raw && !(item.needs_review && item.photos.length) && <p className="hint">Aflæst: “{item.date_raw}”</p>}
         </fieldset>
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError error={error} />
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Gemmer …' : item ? 'Gem ændringer' : 'Tilføj vare'}
         </button>

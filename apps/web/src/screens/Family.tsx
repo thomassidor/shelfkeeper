@@ -4,7 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ADVICE_DAYS, ageLabel, DIET_LABELS, DIETS, MEALS, MEALS_LABELS, todayIn, type Family } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { BackLink, ErrorBox } from '../components.tsx';
+import { BackLink, choices, ErrorBox, FormError, Options, Segmented, Stepper } from '../components.tsx';
 import { go, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -59,15 +59,7 @@ export function FamilyScreen() {
 
         <div className="stepper-row">
           <span>Voksne</span>
-          <div className="stepper">
-            <button type="button" aria-label="Én voksen færre" disabled={family.adults <= 0} onClick={() => set({ adults: family.adults - 1 })}>
-              −
-            </button>
-            <output aria-live="polite">{family.adults}</output>
-            <button type="button" aria-label="Én voksen mere" disabled={family.adults >= 12} onClick={() => set({ adults: family.adults + 1 })}>
-              +
-            </button>
-          </div>
+          <Stepper value={family.adults} min={0} max={12} less="Én voksen færre" more="Én voksen mere" onChange={(adults) => set({ adults })} />
         </div>
 
         <fieldset>
@@ -98,56 +90,37 @@ export function FamilyScreen() {
 
         <fieldset>
           <legend>Mad i en krise</legend>
-          <div className="segmented" role="radiogroup" aria-label="Varm eller kold mad">
-            {MEALS.map((m) => (
-              <button type="button" key={m} role="radio" aria-checked={family.meals === m} onClick={() => set({ meals: m })}>
-                {MEALS_LABELS[m]}
-              </button>
-            ))}
-          </div>
+          <Segmented aria-label="Varm eller kold mad" options={choices(MEALS, MEALS_LABELS)} value={family.meals} onChange={(meals) => set({ meals })} />
           <p className="hint">{family.meals === 'warm' ? 'Kræver stormkøkken, campingkøkken eller grill udendørs.' : 'Mere brød og morgenmad, ingen pasta.'}</p>
           <label>
             Kost
             <select value={family.diet} onChange={(e) => set({ diet: e.target.value as Family['diet'] })}>
-              {DIETS.map((d) => (
-                <option key={d} value={d}>
-                  {DIET_LABELS[d]}
-                </option>
-              ))}
+              <Options values={DIETS} labels={DIET_LABELS} />
             </select>
           </label>
         </fieldset>
 
         <div className="stepper-row">
           <span>Kæledyr</span>
-          <div className="segmented small" role="radiogroup" aria-label="Kæledyr">
-            {[true, false].map((v) => (
-              <button type="button" key={String(v)} role="radio" aria-checked={family.pets === v} onClick={() => set({ pets: v })}>
-                {v ? 'Ja' : 'Nej'}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            small
+            aria-label="Kæledyr"
+            options={[
+              { value: true, label: 'Ja' },
+              { value: false, label: 'Nej' },
+            ]}
+            value={family.pets}
+            onChange={(pets) => set({ pets })}
+          />
         </div>
 
         <div className="stepper-row">
           <span>Antal døgn</span>
-          <div className="stepper">
-            <button type="button" aria-label="Ét døgn færre" disabled={family.days <= 1} onClick={() => set({ days: family.days - 1 })}>
-              −
-            </button>
-            <output aria-live="polite">{family.days}</output>
-            <button type="button" aria-label="Ét døgn mere" disabled={family.days >= 30} onClick={() => set({ days: family.days + 1 })}>
-              +
-            </button>
-          </div>
+          <Stepper value={family.days} min={1} max={30} less="Ét døgn færre" more="Ét døgn mere" onChange={(days) => set({ days })} />
         </div>
         <p className="hint">Myndighederne anbefaler, at I kan klare jer selv i {ADVICE_DAYS} døgn.</p>
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError error={error} />
         <button type="submit" className="primary" disabled={busy}>
           {busy ? 'Gemmer …' : 'Gem familien'}
         </button>

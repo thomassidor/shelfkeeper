@@ -123,7 +123,6 @@ export function interpretExtraction(raw: unknown, today: string, known?: KnownPr
   for (const r of reviewReasons({ category, date_type: x.date_type, expiry_date: expiry, confidence }, today)) {
     if (!(r === 'Datoen kunne ikke læses' && reasons.includes('Datoen kunne ikke tolkes'))) reasons.push(r);
   }
-  if (x.date_type !== 'none' && !x.expiry_date && !reasons.includes('Datoen kunne ikke læses')) reasons.push('Datoen kunne ikke læses');
 
   return {
     name: product?.name ?? x.name.trim().slice(0, 120),

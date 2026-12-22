@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { ApiFailure } from './errors.ts';
 
-export const MAX_SIDE = 1600;
-export const THUMB_SIDE = 320;
+const MAX_SIDE = 1600;
+const THUMB_SIDE = 320;
 
 export interface StoredPhoto {
   id: string;
@@ -17,7 +17,7 @@ export interface StoredPhoto {
 }
 
 const dir = (dataDir: string) => join(dataDir, 'photos');
-export const photoFile = (dataDir: string, id: string, thumb = false) => join(dir(dataDir), `${id}${thumb ? '.thumb' : ''}.jpg`);
+const photoFile = (dataDir: string, id: string, thumb = false) => join(dir(dataDir), `${id}${thumb ? '.thumb' : ''}.jpg`);
 
 export async function storePhoto(dataDir: string, input: Buffer): Promise<StoredPhoto> {
   mkdirSync(dir(dataDir), { recursive: true });

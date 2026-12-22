@@ -1,4 +1,4 @@
-// Reloads a screen when the app comes back to the front or online: an app on the home screen stays
+// Reloads a screen (or sends the photos that wait) when the app comes back to the front or online: an app on the home screen stays
 // open for days, and a tap on a notification only brings it forward.
 import { useEffect } from 'react';
 

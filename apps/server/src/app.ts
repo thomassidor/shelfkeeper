@@ -54,7 +54,7 @@ const SETUP_API = new Set(['/api/me', '/api/auth/password', '/api/auth/logout'])
  * viewfinder (Safari). Installed apps keep index.html with the headers it came with, so a change
  * here also needs a new number in the comment in apps/web/index.html.
  */
-export const SECURITY_HEADERS = {
+const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'none'",
     "script-src 'self'",
@@ -74,7 +74,7 @@ export const SECURITY_HEADERS = {
   'referrer-policy': 'same-origin',
 };
 
-export const publicUser = (u: User): PublicUser => ({
+const publicUser = (u: User): PublicUser => ({
   id: u.id,
   name: u.name,
   login: u.login,
@@ -248,7 +248,7 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
   }));
 
   app.post<{ Params: { id: string } }>('/api/items/:id/discard', async (req) => ({
-    item: discardItem(db, user(req).id, req.params.id, parse(DiscardBody, req.body ?? {}).count),
+    item: discardItem(db, user(req).id, req.params.id, parse(DiscardBody, req.body).count),
   }));
 
   app.post<{ Params: { id: string } }>('/api/items/:id/duplicate', async (req, reply) =>
@@ -292,6 +292,7 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
       stored.push(p);
       return p;
     };
+    const removeStored = () => Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
     const photosOf: { id: string; path: string; kind: PhotoKind }[][] = [];
     try {
       for (const b of batches) {
@@ -301,12 +302,12 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
         photosOf.push(list);
       }
     } catch (e) {
-      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      await removeStored();
       throw e;
     }
     // The same capture may have been saved while these photos were being stored.
     if (already().length) {
-      await Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
+      await removeStored();
       return answer(already());
     }
     const defaultLocation = getSettings(db).default_location;

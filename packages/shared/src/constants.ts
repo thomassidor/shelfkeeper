@@ -22,6 +22,8 @@ export const byPhotoKind = (a: { kind: (typeof PHOTO_KINDS)[number] }, b: { kind
   PHOTO_KINDS.indexOf(a.kind) - PHOTO_KINDS.indexOf(b.kind);
 
 export const DATE_TYPES = ['best_before', 'use_by', 'none'] as const;
+export const DATE_PRECISIONS = ['day', 'month', 'year'] as const;
+export const ITEM_STATUSES = ['active', 'consumed', 'discarded'] as const;
 
 /**
  * The groups of the authorities' preparedness advice (kriseinformation.dk's calculator): what a
@@ -32,3 +34,8 @@ export const SUPPLY_GROUPS = ['vand', 'korn', 'brød', 'tørvarer', 'proteiner',
 
 export const DIETS = ['ingen', 'vegetar', 'vegansk', 'pescetar'] as const;
 export const MEALS = ['warm', 'cold'] as const;
+
+/** Date photos in one capture: one product with this many dates at most. */
+export const MAX_DATES = 10;
+
+export const MIN_PASSWORD_LENGTH = 10;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, groupForList, LOCATIONS, LOCATION_LABELS, type Item, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { ErrorBox, Logo, ProductRow, SettingsLink } from '../components.tsx';
+import { ErrorBox, Logo, Options, ProductRow, SettingsLink } from '../components.tsx';
 import { useRefresh } from '../refresh.ts';
 
 export function Inventory() {
@@ -53,19 +53,11 @@ export function Inventory() {
         <div className="filter-row">
           <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Kategori">
             <option value="">Alle kategorier</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABELS[c]}
-              </option>
-            ))}
+            <Options values={CATEGORIES} labels={CATEGORY_LABELS} />
           </select>
           <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Placering">
             <option value="">Alle placeringer</option>
-            {LOCATIONS.map((l) => (
-              <option key={l} value={l}>
-                {LOCATION_LABELS[l]}
-              </option>
-            ))}
+            <Options values={LOCATIONS} labels={LOCATION_LABELS} />
           </select>
           <select value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'name')} aria-label="Sortering">
             <option value="date">Efter dato</option>

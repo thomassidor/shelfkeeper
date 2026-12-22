@@ -22,7 +22,7 @@ export interface JobsOptions {
 }
 
 /** When the nightly backup runs, in the household's time zone: when nobody adds anything. */
-export const BACKUP_TIME = '03:00';
+const BACKUP_TIME = '03:00';
 
 export class Jobs {
   private timer: NodeJS.Timeout | null = null;

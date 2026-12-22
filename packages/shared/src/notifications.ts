@@ -4,7 +4,7 @@
 // Daily (at notify_time): one notification, only when a batch has newly crossed a threshold since
 // the last one: into "Brug snart", or past its date. Weekly (Sundays at 10, if turned on): the
 // stock and the preparedness in one line.
-import { addMonths, expiryState } from './dates.ts';
+import { addMonths, expiryState, type Thresholds } from './dates.ts';
 import type { PreparednessReport } from './preparedness.ts';
 import type { Item, Settings } from './schemas.ts';
 
@@ -17,8 +17,6 @@ export interface PushMessage {
   /** A newer notification with the same tag replaces the older one. */
   tag: string;
 }
-
-type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
 
 /** A best-before date is never "expired": the product is to be checked, not thrown out. */
 function singleTitle({ item, state }: { item: Item; state: NoticeState }): string {
@@ -105,7 +103,7 @@ export function clockIn(timeZone: string | undefined, now: Date = new Date()): {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, weekday };
 }
 
-export const WEEKLY_TIME = '10:00';
+const WEEKLY_TIME = '10:00';
 
 /**
  * The jobs due now: each once a day, at its time or later that day (so a restart at 9 still sends

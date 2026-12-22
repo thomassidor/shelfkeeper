@@ -5,11 +5,10 @@
 // (injectManifest), which fills in self.__WB_MANIFEST.
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { API_CACHE, PHOTO_CACHE } from './offline-caches.ts';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
 
-const API_CACHE = 'shelfkeeper-api';
-const PHOTO_CACHE = 'shelfkeeper-photos';
 const PHOTOS_KEPT = 300;
 /** The answers kept for offline reading; never anything that changes data. */
 const CACHED_API = /^\/api\/(me|items|overview|settings|preparedness)(\/|$|\?)/;

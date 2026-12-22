@@ -24,10 +24,10 @@ export interface ReaderOptions {
   fetcher?: typeof fetch;
 }
 
-export type ReadWith = 'api' | 'claude-code';
+type ReadWith = 'api' | 'claude-code';
 
 /** SHELFKEEPER_READ_WITH: 'api' (an Anthropic API key) or 'claude-code' (the Claude Code CLI on a Claude plan). */
-export function readWith(env: NodeJS.ProcessEnv = process.env): ReadWith {
+function readWith(env: NodeJS.ProcessEnv = process.env): ReadWith {
   const v = (env.SHELFKEEPER_READ_WITH || 'api').trim();
   if (v !== 'api' && v !== 'claude-code') throw new Error(`SHELFKEEPER_READ_WITH must be "api" or "claude-code", not "${v}".`);
   return v;

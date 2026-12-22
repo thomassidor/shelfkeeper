@@ -2,9 +2,10 @@
 // drizzle/; the server applies pending migrations when it starts.
 import { sql } from 'drizzle-orm';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { CATEGORIES, DATE_TYPES, LOCATIONS, PHOTO_KINDS, SUPPLY_GROUPS } from '@shelfkeeper/shared';
+import { CATEGORIES, DATE_PRECISIONS, DATE_TYPES, ITEM_STATUSES, LOCATIONS, PHOTO_KINDS, SUPPLY_GROUPS } from '@shelfkeeper/shared';
 
-const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+/** The time now, as the timestamps are written (ISO, UTC). */
+export const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
 // Users and their sessions are keeperkit's: createUsers keeps its own `users` table (integer ids)
 // in the same database, outside these migrations. Columns here that name a user hold that id.
@@ -21,12 +22,12 @@ export const items = sqliteTable(
     location: text('location', { enum: LOCATIONS }).notNull(),
     date_type: text('date_type', { enum: DATE_TYPES }).notNull(),
     expiry_date: text('expiry_date'),
-    date_precision: text('date_precision', { enum: ['day', 'month', 'year'] }),
+    date_precision: text('date_precision', { enum: DATE_PRECISIONS }),
     date_raw: text('date_raw'),
     barcode: text('barcode'),
     /** What it counts towards on the Beredskab page; null: guessed from the category. */
     supply_group: text('supply_group', { enum: SUPPLY_GROUPS }),
-    status: text('status', { enum: ['active', 'consumed', 'discarded'] })
+    status: text('status', { enum: ITEM_STATUSES })
       .notNull()
       .default('active'),
     needs_review: integer('needs_review', { mode: 'boolean' }).notNull().default(false),

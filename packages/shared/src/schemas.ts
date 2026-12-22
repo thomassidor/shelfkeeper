@@ -1,9 +1,7 @@
 // The shapes the API and the AI reading share. The server validates with them; the web app uses
 // the inferred types.
 import { z } from 'zod';
-import { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, PHOTO_KINDS, SUPPLY_GROUPS } from './constants.ts';
-
-export { CATEGORIES, DATE_TYPES, DIETS, LOCATIONS, MEALS, PHOTO_KINDS, SUPPLY_GROUPS };
+import { CATEGORIES, DATE_PRECISIONS, DATE_TYPES, DIETS, ITEM_STATUSES, LOCATIONS, MEALS, MIN_PASSWORD_LENGTH, PHOTO_KINDS, SUPPLY_GROUPS } from './constants.ts';
 
 export const PhotoKind = z.enum(PHOTO_KINDS);
 export type PhotoKind = z.infer<typeof PhotoKind>;
@@ -21,10 +19,10 @@ export type DateType = z.infer<typeof DateType>;
 export const SupplyGroup = z.enum(SUPPLY_GROUPS);
 export type SupplyGroup = z.infer<typeof SupplyGroup>;
 
-export const DatePrecision = z.enum(['day', 'month', 'year']);
+export const DatePrecision = z.enum(DATE_PRECISIONS);
 export type DatePrecision = z.infer<typeof DatePrecision>;
 
-export const ItemStatus = z.enum(['active', 'consumed', 'discarded']);
+export const ItemStatus = z.enum(ITEM_STATUSES);
 export type ItemStatus = z.infer<typeof ItemStatus>;
 
 /** yyyy-mm-dd that is a real calendar date. */
@@ -45,7 +43,7 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((v) => (v ? v : null));
 
-/** A batch entered by hand (M1) or confirmed after reading. */
+/** A batch entered by hand. */
 export const ItemCreate = z.object({
   name: text(120),
   brand: optionalText(120),
@@ -126,13 +124,10 @@ export const CaptureFields = z.object({
   location: Location.optional(),
 });
 
-/** Date photos in one capture: one product with this many dates at most. */
-export const MAX_DATES = 10;
-
 export const SetupCodeBody = z.object({ code: z.string().trim().min(4, 'Skriv engangskoden').max(64) });
 
 export const PasswordBody = z.object({
-  password: z.string().min(10, 'Adgangskoden skal være mindst 10 tegn').max(500),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Adgangskoden skal være mindst ${MIN_PASSWORD_LENGTH} tegn`).max(500),
 });
 
 export const UserCreate = z.object({
@@ -266,8 +261,4 @@ export interface Overview {
   today: string;
   /** Each product sits in the section of its oldest batch; a batch to check stands on its own. */
   sections: { key: OverviewSectionKey; title: string; products: Product[] }[];
-}
-
-export interface ApiError {
-  error: { code: string; message: string };
 }

@@ -24,10 +24,6 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
 }
 
-export function addDays(iso: string, days: number): string {
-  return fromUtc(toUtc(iso) + days * DAY_MS);
-}
-
 export function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
   const target = new Date(Date.UTC(y, m - 1 + months, 1));
@@ -35,7 +31,7 @@ export function addMonths(iso: string, months: number): string {
   return fromUtc(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), Math.min(d, last)));
 }
 
-export function lastDayOfMonth(year: number, month: number): number {
+function lastDayOfMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
@@ -50,17 +46,8 @@ export function normalizeExpiry(iso: string, precision: DatePrecision | null): s
   return iso;
 }
 
-/**
- * A two-digit year is in this century: 27 is 2027. `suspicious` when the date that gives lies more
- * than a year in the past (probably misread, or a production date).
- */
-export function expandTwoDigitYear(yy: number, monthDay: string, today: string): { iso: string; suspicious: boolean } {
-  const iso = `${2000 + yy}-${monthDay}`;
-  return { iso, suspicious: daysBetween(iso, today) > 365 };
-}
-
 /** The longest believable shelf life from today, by category. Others have no limit but 10 years. */
-export const MAX_DAYS_AHEAD: Partial<Record<Category, number>> = { køl: 60 };
+const MAX_DAYS_AHEAD: Partial<Record<Category, number>> = { køl: 60 };
 
 export interface ReviewInput {
   category: Category;
@@ -90,6 +77,9 @@ export function reviewReasons(input: ReviewInput, today: string): string[] {
   return reasons;
 }
 
+/** When "Brug snart" starts, by date type. */
+export type Thresholds = Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>;
+
 export type ExpiryState = 'expired' | 'soon' | 'six_months' | 'later' | 'none';
 
 /**
@@ -99,7 +89,7 @@ export type ExpiryState = 'expired' | 'soon' | 'six_months' | 'later' | 'none';
 export function expiryState(
   item: Pick<Item, 'date_type' | 'expiry_date'>,
   today: string,
-  settings: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>,
+  settings: Thresholds,
 ): ExpiryState {
   if (item.date_type === 'none' || !item.expiry_date) return 'none';
   const left = daysBetween(today, item.expiry_date);
@@ -113,15 +103,12 @@ export function expiryState(
 export function overviewSection(
   item: Pick<Item, 'date_type' | 'expiry_date' | 'needs_review'> & { capture_status?: Item['capture_status'] },
   today: string,
-  settings: Pick<Settings, 'use_by_soon_days' | 'best_before_soon_days'>,
+  settings: Thresholds,
 ): OverviewSectionKey {
   // Being read, or needing a person: both at the top.
   if (item.needs_review || item.capture_status === 'reading') return 'review';
   const state = expiryState(item, today, settings);
-  if (state === 'expired') return 'expired';
-  if (state === 'soon') return 'soon';
-  if (state === 'six_months') return 'six_months';
-  return 'rest';
+  return state === 'later' || state === 'none' ? 'rest' : state;
 }
 
 export const SECTION_TITLES: Record<OverviewSectionKey, string> = {
@@ -141,28 +128,6 @@ export function compareByExpiry(a: Pick<Item, 'expiry_date' | 'name'>, b: Pick<I
     return a.expiry_date < b.expiry_date ? -1 : 1;
   }
   return a.name.localeCompare(b.name, 'da');
-}
-
-/**
- * "i dag", "i morgen", "om 12 dage", "i går", "udløb for 3 dage siden"; months and years when far.
- * A best-before date in the past is "overskredet for 3 dage siden": the food has not gone off.
- */
-export function relativeDate(expiry: string, today: string, dateType: DateType = 'use_by'): string {
-  const d = daysBetween(today, expiry);
-  if (d === 0) return 'i dag';
-  if (d === 1) return 'i morgen';
-  if (d === -1) return 'i går';
-  const abs = Math.abs(d);
-  let span: string;
-  if (abs < 60) span = `${abs} dage`;
-  else if (abs < 730) {
-    const months = Math.round(abs / 30.44);
-    span = months === 1 ? '1 måned' : `${months} måneder`;
-  } else {
-    const years = Math.round(abs / 365.25);
-    span = `${years} år`;
-  }
-  return d > 0 ? `om ${span}` : `${dateType === 'best_before' ? 'overskredet' : 'udløb'} for ${span} siden`;
 }
 
 /** What to tell the user about an expired batch: best before is never "throw out". */
