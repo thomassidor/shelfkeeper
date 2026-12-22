@@ -36,6 +36,25 @@ describe('sign-in', () => {
     expect(r.body.error.message).toBe('Du er ikke logget ind');
     expect((await req('GET', '/api/health')).status).toBe(200);
   });
+  it('checks the route that answers, however the address is written', async () => {
+    const made = await req('POST', '/api/items', { name: 'Bønner', category: 'konserves', date_type: 'none' });
+    cookie = '';
+    for (const url of ['/%61pi/items', '/a%70i/overview', '/%61%70%69/settings', `/%61pi/items/${made.body.item.id}`, '/%61pi/preparedness', '/%61pi/nothing', '/%70hotos/00000000-0000-0000-0000-000000000000']) {
+      expect((await req('GET', url)).status, url).toBe(401);
+    }
+    expect((await req('PATCH', '/%61pi/settings', { notify_time: '03:33' })).status).toBe(401);
+    expect((await req('GET', '/%61pi/health')).status).toBe(200);
+  });
+  it('every API and photo route but sign-in and health needs a session', async () => {
+    cookie = '';
+    const routes: [string, string][] = [
+      ['GET', '/api/me'], ['GET', '/api/users'], ['POST', '/api/users'], ['POST', '/api/users/1/setup-code'], ['POST', '/api/auth/password'], ['POST', '/api/auth/logout'],
+      ['GET', '/api/items'], ['POST', '/api/items'], ['GET', '/api/items/x'], ['PATCH', '/api/items/x'], ['POST', '/api/items/x/consume'], ['POST', '/api/items/x/discard'], ['POST', '/api/items/x/duplicate'],
+      ['POST', '/api/captures'], ['GET', '/api/captures/x'], ['GET', '/photos/x'], ['HEAD', '/api/items'], ['GET', '/api/overview'], ['GET', '/api/preparedness'],
+      ['GET', '/api/push'], ['POST', '/api/push/subscribe'], ['DELETE', '/api/push/subscribe'], ['POST', '/api/push/test'], ['GET', '/api/settings'], ['PATCH', '/api/settings'],
+    ];
+    for (const [method, url] of routes) expect((await app.inject({ method: method as 'GET', url })).statusCode, `${method} ${url}`).toBe(401);
+  });
   it('sets a 90-day httpOnly cookie and refuses a wrong password', async () => {
     const ok = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
     expect(String(ok.headers['set-cookie'])).toMatch(/HttpOnly/);
