@@ -105,9 +105,7 @@ describe('captures', () => {
     expect(during.json().sections[0].products.map((p: { batches: { id: string }[] }) => p.batches[0]!.id)).toEqual([itemId]);
 
     await reader.whenIdle();
-    const done = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
-    expect(done.status).toBe('done');
-    expect(done.item).toMatchObject({ name: 'Hakkede tomater', expiry_date: '2028-03-12', needs_review: false, capture_status: null, ai_confidence: 0.93 });
+    expect(await get(itemId)).toMatchObject({ name: 'Hakkede tomater', expiry_date: '2028-03-12', needs_review: false, capture_status: null, ai_confidence: 0.93 });
     expect(script.asked[0]).toMatchObject({ images: 1 });
 
     // Tokens are logged for the cost; the product is remembered by its barcode.
@@ -139,8 +137,7 @@ describe('captures', () => {
     expect(script.asked[0]).toMatchObject({ images: 3 });
     expect(script.asked[0]!.prompt).toContain('billede 2 viser stregkoden, billede 3 viser datoen');
     // the count given on the phone wins over what the photo shows
-    const done = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
-    expect(done.item).toMatchObject({ quantity: 3, location: 'køleskab', name: 'Hakkede tomater' });
+    expect(await get(itemId)).toMatchObject({ quantity: 3, location: 'køleskab', name: 'Hakkede tomater' });
   });
 
   it('makes a batch per date photo of one product, each with its own count, all with the item and barcode', async () => {
@@ -159,7 +156,7 @@ describe('captures', () => {
     const { itemIds } = r.json();
     expect(itemIds).toHaveLength(2);
     await reader.whenIdle();
-    const items = await Promise.all(itemIds.map(async (id: string) => (await app.inject({ url: `/api/captures/${id}`, headers: { cookie } })).json().item));
+    const items = await Promise.all(itemIds.map(get));
     expect(items.map((i) => [i.quantity, i.location, i.photos.map((p: { kind: string }) => p.kind)])).toEqual([
       [2, 'kælder', ['front', 'barcode', 'date']],
       [3, 'kælder', ['front', 'barcode', 'date']],
@@ -216,7 +213,7 @@ describe('captures', () => {
     await setup(scripted([reading({ quantity_visible: 4 })]).llm);
     const { itemId } = (await capture({ front: await jpeg() })).json();
     await reader.whenIdle();
-    expect((await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json().item.quantity).toBe(4);
+    expect((await get(itemId)).quantity).toBe(4);
   });
 
   it('refuses two photos of the item, a made-up kind and a bad count or place', async () => {
@@ -241,21 +238,19 @@ describe('when reading goes wrong', () => {
     await setup(scripted([new LlmError('failed', 'overloaded')]).llm);
     const failed = (await capture({ front: await jpeg() }, { quantity: '3' })).json().itemId;
     await reader.whenIdle();
-    expect((await app.inject({ url: `/api/captures/${failed}`, headers: { cookie } })).json().item).toMatchObject({ quantity: 3, needs_review: true });
+    expect(await get(failed)).toMatchObject({ quantity: 3, needs_review: true });
     await app.close();
     await setup(null);
     const off = (await capture({ front: await jpeg() }, { quantities: '4' })).json().itemId;
     await reader.whenIdle();
-    expect((await app.inject({ url: `/api/captures/${off}`, headers: { cookie } })).json().item.quantity).toBe(4);
+    expect((await get(off)).quantity).toBe(4);
   });
 
   it('a failed call saves the batch for review', async () => {
     await setup(scripted([new LlmError('failed', 'overloaded')]).llm);
     const { itemId } = (await capture({ front: await jpeg() })).json();
     await reader.whenIdle();
-    const { status, item } = (await app.inject({ url: `/api/captures/${itemId}`, headers: { cookie } })).json();
-    expect(status).toBe('failed');
-    expect(item).toMatchObject({ needs_review: true, review_reason: 'Aflæsning fejlede', name: 'Ukendt vare' });
+    expect(await get(itemId)).toMatchObject({ capture_status: 'failed', needs_review: true, review_reason: 'Aflæsning fejlede', name: 'Ukendt vare' });
     expect(db.$client.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'capture.failed'").get()).toEqual({ n: 1 });
   });
 

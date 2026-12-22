@@ -84,10 +84,8 @@ export const ItemPatch = z
 export type ItemPatch = z.input<typeof ItemPatch>;
 
 export const ItemQuery = z.object({
-  status: ItemStatus.optional(),
   category: Category.optional(),
   location: Location.optional(),
-  q: z.string().trim().max(120).optional(),
 });
 
 export const ConsumeBody = z.object({ count: z.number().int().min(1).max(9999).default(1) });

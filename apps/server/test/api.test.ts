@@ -50,7 +50,7 @@ describe('sign-in', () => {
     const routes: [string, string][] = [
       ['GET', '/api/me'], ['GET', '/api/users'], ['POST', '/api/users'], ['POST', '/api/users/1/setup-code'], ['POST', '/api/auth/password'], ['POST', '/api/auth/logout'],
       ['GET', '/api/items'], ['POST', '/api/items'], ['GET', '/api/items/x'], ['PATCH', '/api/items/x'], ['POST', '/api/items/x/consume'], ['POST', '/api/items/x/discard'], ['POST', '/api/items/x/duplicate'],
-      ['POST', '/api/captures'], ['GET', '/api/captures/x'], ['GET', '/photos/x'], ['HEAD', '/api/items'], ['GET', '/api/overview'], ['GET', '/api/preparedness'],
+      ['POST', '/api/captures'], ['GET', '/photos/x'], ['HEAD', '/api/items'], ['GET', '/api/overview'], ['GET', '/api/preparedness'],
       ['GET', '/api/push'], ['POST', '/api/push/subscribe'], ['DELETE', '/api/push/subscribe'], ['POST', '/api/push/test'], ['GET', '/api/settings'], ['PATCH', '/api/settings'],
     ];
     for (const [method, url] of routes) expect((await app.inject({ method: method as 'GET', url })).statusCode, `${method} ${url}`).toBe(401);
@@ -222,7 +222,7 @@ describe('items', () => {
     expect(log.map((l) => JSON.parse(l.detail))).toEqual([{ count: 1, from: 2, to: 1 }, { count: 1, from: 1, to: 0 }, { quantity: 3 }]);
   });
 
-  it('discards, duplicates, edits and searches', async () => {
+  it('discards, duplicates and edits', async () => {
     const item = (await add({ name: 'Kikærter', brand: 'Coop', expiry_date: '2028-01-01' })).body.item;
     const copy = (await req('POST', `/api/items/${item.id}/duplicate`)).body.item;
     expect(copy.id).not.toBe(item.id);
@@ -230,15 +230,29 @@ describe('items', () => {
     const edited = (await req('PATCH', `/api/items/${copy.id}`, { expiry_date: '2029-03-01', date_precision: 'month' })).body.item;
     expect(edited.expiry_date).toBe('2029-03-31');
     expect((await req('POST', `/api/items/${item.id}/discard`)).body.item.status).toBe('discarded');
-    expect((await req('GET', '/api/items?q=coop')).body.items.map((i: { id: string }) => i.id)).toEqual([copy.id]);
-    const oats = (await add({ name: 'Økologisk havregryn 50%', expiry_date: '2028-01-01' })).body.item;
-    for (const q of ['øko', 'ØKO', '50%']) expect((await req('GET', `/api/items?q=${encodeURIComponent(q)}`)).body.items.map((i: { id: string }) => i.id)).toEqual([oats.id]);
-    expect((await req('GET', '/api/items?q=_')).body.items).toEqual([]);
-    expect((await req('GET', '/api/items?status=discarded')).body.items).toHaveLength(1);
+    expect((await req('GET', '/api/items')).body.items.map((i: { id: string }) => i.id)).toEqual([copy.id]);
     expect((await req('GET', '/api/items/nope')).status).toBe(404);
     const log = db.$client.prepare('SELECT action, user_id FROM audit_log ORDER BY id').all() as { action: string; user_id: string }[];
-    expect(log.map((l) => l.action)).toEqual(['item.create', 'item.duplicate', 'item.update', 'item.discard', 'item.create']);
+    expect(log.map((l) => l.action)).toEqual(['item.create', 'item.duplicate', 'item.update', 'item.discard']);
     expect(log.every((l) => l.user_id)).toBe(true);
+  });
+
+  it('lists the active batches, by category and place', async () => {
+    const list = async (query: string) => (await req('GET', `/api/items${query}`)).body.items.map((i: { name: string }) => i.name);
+    await add({ name: 'Majs', expiry_date: '2028-01-01', location: 'kælder' });
+    await add({ name: 'Ris', category: 'tørvarer', expiry_date: '2027-01-01', location: 'kælder' });
+    await add({ name: 'Skyr', category: 'køl', expiry_date: '2026-12-01', location: 'køleskab' });
+    expect(await list('')).toEqual(['Skyr', 'Ris', 'Majs']);
+    // the app sends both, only the chosen ones filled in
+    expect(await list('?location=k%C3%A6lder')).toEqual(['Ris', 'Majs']);
+    expect(await list('?category=konserves&location=k%C3%A6lder')).toEqual(['Majs']);
+    expect((await req('GET', '/api/items?location=garagen')).status).toBe(400);
+  });
+
+  it('has no address for reading a capture: the batch itself says how far it is', async () => {
+    const item = (await add({ name: 'Majs', expiry_date: '2028-01-01' })).body.item;
+    expect((await req('GET', `/api/captures/${item.id}`)).status).toBe(404);
+    expect((await req('GET', `/api/items/${item.id}`)).body.item).toMatchObject({ id: item.id, capture_status: null });
   });
 
   it('settings change the thresholds and the default location', async () => {

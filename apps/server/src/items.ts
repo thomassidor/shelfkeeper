@@ -49,17 +49,12 @@ export function audit(db: Db, userId: number | null, action: string, itemId: str
     .run();
 }
 
-export function listItems(db: Db, query: z.infer<typeof ItemQuery>): Item[] {
-  const where: SQL[] = [eq(items.status, query.status ?? 'active')];
+/** The active batches, oldest date first. */
+export function listItems(db: Db, query: z.infer<typeof ItemQuery> = {}): Item[] {
+  const where: SQL[] = [eq(items.status, 'active')];
   if (query.category) where.push(eq(items.category, query.category));
   if (query.location) where.push(eq(items.location, query.location));
-  let rows = db.select().from(items).where(and(...where)).all();
-  // Matched here, not with SQL LIKE: SQLite folds the case of A-Z only, not of æ, ø and å.
-  if (query.q) {
-    const q = query.q.toLocaleLowerCase('da');
-    const has = (s: string | null) => !!s && s.toLocaleLowerCase('da').includes(q);
-    rows = rows.filter((r) => has(r.name) || has(r.brand) || r.barcode === query.q);
-  }
+  const rows = db.select().from(items).where(and(...where)).all();
   return withPhotos(db, rows).sort(compareByExpiry);
 }
 

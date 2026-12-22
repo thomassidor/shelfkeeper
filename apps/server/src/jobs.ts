@@ -86,7 +86,7 @@ export class Jobs {
     const { db, push } = this.o;
     if (!push.enabled || push.count() === 0) return;
     const before = Object.fromEntries(db.select().from(notified).all().map((r) => [r.item_id, r.state])) as Record<string, NoticeState>;
-    const { message, states } = dailyNotice(listItems(db, { status: 'active' }), before, today, getSettings(db));
+    const { message, states } = dailyNotice(listItems(db), before, today, getSettings(db));
     if (message) {
       const r = await push.send(message);
       this.o.log?.(`daily notification: sent ${r.sent}, failed ${r.failed}, removed ${r.removed}`);
@@ -110,7 +110,7 @@ export class Jobs {
     const { db, push } = this.o;
     if (!push.enabled || push.count() === 0) return;
     const settings = getSettings(db);
-    const items = listItems(db, { status: 'active' });
+    const items = listItems(db);
     const r = await push.send(weeklyMessage(items, preparednessReport(items, settings.family, today), today, settings));
     this.o.log?.(`weekly notification: sent ${r.sent}, failed ${r.failed}, removed ${r.removed}`);
   }

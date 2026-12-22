@@ -45,6 +45,14 @@ export const go = (to: string) => {
   location.hash = to;
 };
 
+/**
+ * Whether going back stays in the app. The Navigation API counts only the app's own pages, so a tab
+ * that showed another site first stays here; browsers without it only know the length of the history.
+ */
+export function canGoBack(w: { navigation?: { canGoBack: boolean }; history: { length: number } } = window as never): boolean {
+  return w.navigation ? w.navigation.canGoBack : w.history.length > 1;
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash));
   useEffect(() => {
