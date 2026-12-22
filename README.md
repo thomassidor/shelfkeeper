@@ -83,7 +83,9 @@ docker logs shelfkeeper    # "First sign-in for you@example.com: setup code xxxx
 There's no sign-up page and no password to put in a config file. Until the admin has a password,
 every start logs a one-time setup code (valid 24 hours). Open the app, tap **Jeg har en
 engangskode**, enter it and choose the password. In **Indstillinger → Husstand** the admin adds
-everyone else, and each new person gets a code of their own to hand over. See also
+everyone else, and each new person gets a code of their own to hand over. Wrong passwords slow down
+the address they come from and the account they are for, which is never locked; a phone that signed
+in before isn't held up by other people's guesses. See also
 [compose.example.yaml](compose.example.yaml) and [.env.example](.env.example).
 
 Put it behind HTTPS. The iPhone's camera, service worker and push only work over HTTPS.
@@ -126,7 +128,7 @@ for review, and how many were wrong without a flag (the one number that must be 
 | `CLAUDE_CODE_OAUTH_TOKEN` | | for `claude-code`: a token made with `claude setup-token` |
 | `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them |
 | `SHELFKEEPER_OPEN_FOOD_FACTS` | `false` | ask Open Food Facts for the name and brand of a barcode not saved before |
-| `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the session cookies |
+| `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the cookies (at least 16 characters) |
 | `SHELFKEEPER_VAPID_PUBLIC_KEY`, `SHELFKEEPER_VAPID_PRIVATE_KEY` | | web push; `npm run push:keys` makes a pair. Without them push is off |
 | `SHELFKEEPER_VAPID_SUBJECT` | `mailto:` + the admin's login | how push services can reach whoever runs the server |
 | `TZ` | the system's | the household's time zone: what "today" is |

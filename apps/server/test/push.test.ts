@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { openUsers, type Users } from '../src/auth.ts';
+import { openSignIns, openUsers, type Users } from '../src/auth.ts';
 import { openDb, type Db } from '../src/db/index.ts';
 import { Jobs } from '../src/jobs.ts';
 import { Push, vapidFromEnv, type Sender, type Subscription } from '../src/push.ts';
@@ -28,7 +28,7 @@ async function req(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, pay
 }
 
 async function start(push: Push | null) {
-  app = await buildApp({ db, users, push, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir: '' }, today: () => '2026-12-21' });
+  app = await buildApp({ db, users, signIns: openSignIns({ secret: 'test-secret-'.repeat(4), trustProxy: false }), push, config: { webDir: '', trustProxy: false, timeZone: 'UTC', dataDir: '' }, today: () => '2026-12-21' });
   const login = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'anna@example.com', password: 'hemmelig-kode' } });
   cookie = String(login.headers['set-cookie']).split(';')[0]!;
 }
