@@ -195,7 +195,7 @@ export function itemsOfCapture(db: Db, captureId: string): Item[] {
 export function createCaptureItem(
   db: Db,
   userId: number,
-  photoIds: { id: string; path: string; kind: PhotoKind }[],
+  photoIds: { id: string; kind: PhotoKind }[],
   o: { defaultLocation: Item['location']; like?: Item | null; location?: Item['location']; quantity?: number; captureId?: string },
 ): Item {
   const like = o.like;
@@ -220,7 +220,7 @@ export function createCaptureItem(
         created_by: userId,
       })
       .run();
-    for (const p of photoIds) tx.insert(photos).values({ id: p.id, item_id: id, kind: p.kind, path: p.path }).run();
+    for (const p of photoIds) tx.insert(photos).values({ id: p.id, item_id: id, kind: p.kind }).run();
   });
   audit(db, userId, 'item.capture', id, { photos: photoIds.map((p) => p.kind), like: like?.id ?? null });
   return getItem(db, id);

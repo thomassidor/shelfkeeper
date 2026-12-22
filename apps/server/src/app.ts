@@ -308,19 +308,19 @@ export async function buildApp({ db, users, signIns, reader = null, reading = nu
     if (quantities && quantities.length !== Math.max(1, dates.length)) throw new ApiFailure(400, 'invalid', 'Antallet passer ikke til datoerne');
     const batches = dates.length ? dates.map((date, i) => ({ date, quantity: quantities?.[i] ?? quantity })) : [{ date: null, quantity: quantities?.[0] ?? quantity }];
 
-    const stored: { id: string; path: string }[] = [];
+    const stored: string[] = [];
     const store = async (buffer: Buffer) => {
-      const p = await storePhoto(config.dataDir, buffer);
-      stored.push(p);
-      return p;
+      const id = await storePhoto(config.dataDir, buffer);
+      stored.push(id);
+      return id;
     };
-    const removeStored = () => Promise.all(stored.map((p) => removePhoto(config.dataDir, p.id)));
-    const photosOf: { id: string; path: string; kind: PhotoKind }[][] = [];
+    const removeStored = () => Promise.all(stored.map((id) => removePhoto(config.dataDir, id)));
+    const photosOf: { id: string; kind: PhotoKind }[][] = [];
     try {
       for (const b of batches) {
         const list = [];
-        for (const f of shared) list.push({ ...(await store(f.buffer)), kind: f.kind });
-        if (b.date) list.push({ ...(await store(b.date)), kind: 'date' as const });
+        for (const f of shared) list.push({ id: await store(f.buffer), kind: f.kind });
+        if (b.date) list.push({ id: await store(b.date), kind: 'date' as const });
         photosOf.push(list);
       }
     } catch (e) {
