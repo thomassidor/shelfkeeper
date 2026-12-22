@@ -211,7 +211,7 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 .code-box code { font: 700 24px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; user-select: all; }
 .add-person { display: grid; gap: 10px; }
 
-/* Sheets: capturing, and which one to take. */
+/* Sheets: which one to take. */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 0.45); display: flex; align-items: flex-end; }
 .sheet {
   width: 100%; max-width: 640px; margin: 0 auto; display: grid; gap: 10px;
@@ -229,9 +229,7 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 .sheet .pick span { font-size: 14px; font-weight: 500; color: var(--muted); white-space: normal; }
 .sheet-links { display: flex; justify-content: space-between; }
 
-/* Thumbnails: photos on the batch's page and in the review queue. */
-.thumb { flex: none; width: 56px; height: 56px; border-radius: var(--radius-sm); display: grid; place-items: center; font-weight: 700; font-size: 18px; background: var(--line); color: var(--ink); }
-img.thumb { object-fit: cover; }
+/* The review queue, and a batch's page with its photos. */
 .queue-count { margin-left: auto; color: var(--muted); font-size: 14px; white-space: nowrap; }
 .detail-photos img { width: 100%; max-height: 52dvh; object-fit: contain; border-radius: var(--radius-sm); background: var(--line); }
 .detail-photos { display: grid; grid-auto-flow: column; grid-auto-columns: 85%; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin-bottom: 14px; }
