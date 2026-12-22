@@ -14,7 +14,7 @@ export type Route =
   | { name: 'preparedness' }
   | { name: 'family' };
 
-export function parseRoute(hash: string): Route {
+function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '') || '/';
   const item = /^\/vare\/([^/]+)$/.exec(path);
   if (item) return { name: 'item', id: decodeURIComponent(item[1]!) };

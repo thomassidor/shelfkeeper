@@ -24,7 +24,7 @@ export function toneOf(batch: Item, today: string, settings?: Thresholds): Tone 
   return batch.date_type === 'use_by' ? 'bad' : 'warn';
 }
 
-export function Countdown({ batch, today, settings }: { batch: Item; today: string; settings?: Thresholds }) {
+function Countdown({ batch, today, settings }: { batch: Item; today: string; settings?: Thresholds }) {
   const c = countdown(batch.expiry_date, today, batch.date_type);
   return (
     <div className={`countdown tone-${toneOf(batch, today, settings)}${c.days === null ? ' none' : ''}`} aria-hidden="true">
@@ -35,7 +35,7 @@ export function Countdown({ batch, today, settings }: { batch: Item; today: stri
 }
 
 /** How a countdown reads aloud: "Hvide bønner, 24 dage". */
-export function spoken(batch: Item, today: string): string {
+function spoken(batch: Item, today: string): string {
   const c = countdown(batch.expiry_date, today, batch.date_type);
   return c.days === null ? 'ingen dato' : `${c.value.replace('−', 'minus ')} ${c.unit}`;
 }

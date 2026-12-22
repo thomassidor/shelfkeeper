@@ -54,7 +54,7 @@ const SETUP_API = new Set(['/api/me', '/api/auth/password', '/api/auth/logout'])
  * viewfinder (Safari). Installed apps keep index.html with the headers it came with, so a change
  * here also needs a new number in the comment in apps/web/index.html.
  */
-export const SECURITY_HEADERS = {
+const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'none'",
     "script-src 'self'",
@@ -74,7 +74,7 @@ export const SECURITY_HEADERS = {
   'referrer-policy': 'same-origin',
 };
 
-export const publicUser = (u: User): PublicUser => ({
+const publicUser = (u: User): PublicUser => ({
   id: u.id,
   name: u.name,
   login: u.login,
@@ -248,7 +248,7 @@ export async function buildApp({ db, users, signIns, reader = null, push = null,
   }));
 
   app.post<{ Params: { id: string } }>('/api/items/:id/discard', async (req) => ({
-    item: discardItem(db, user(req).id, req.params.id, parse(DiscardBody, req.body ?? {}).count),
+    item: discardItem(db, user(req).id, req.params.id, parse(DiscardBody, req.body).count),
   }));
 
   app.post<{ Params: { id: string } }>('/api/items/:id/duplicate', async (req, reply) =>

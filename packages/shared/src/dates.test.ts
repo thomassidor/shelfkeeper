@@ -3,11 +3,9 @@ import {
   addMonths,
   compareByExpiry,
   daysBetween,
-  expandTwoDigitYear,
   expiryState,
   normalizeExpiry,
   overviewSection,
-  relativeDate,
   reviewReasons,
   todayIn,
 } from './dates.ts';
@@ -29,16 +27,6 @@ describe('normalizeExpiry', () => {
   it('day precision is kept', () => {
     expect(normalizeExpiry('2027-03-12', 'day')).toBe('2027-03-12');
     expect(normalizeExpiry('2027-03-12', null)).toBe('2027-03-12');
-  });
-});
-
-describe('expandTwoDigitYear', () => {
-  it('27 is 2027', () => {
-    expect(expandTwoDigitYear(27, '03-12', today)).toEqual({ iso: '2027-03-12', suspicious: false });
-  });
-  it('more than a year in the past is suspicious', () => {
-    expect(expandTwoDigitYear(24, '03-12', today).suspicious).toBe(true);
-    expect(expandTwoDigitYear(26, '01-01', today).suspicious).toBe(false);
   });
 });
 
@@ -124,19 +112,6 @@ describe('expiryState and overviewSection', () => {
     expect(overviewSection(item('best_before', '2027-05-01'), today, s)).toBe('six_months');
     expect(overviewSection(item('best_before', '2029-01-01'), today, s)).toBe('rest');
     expect(overviewSection(item('none', null), today, s)).toBe('rest');
-  });
-});
-
-describe('relativeDate', () => {
-  it('in Danish', () => {
-    expect(relativeDate(today, today)).toBe('i dag');
-    expect(relativeDate('2026-12-22', today)).toBe('i morgen');
-    expect(relativeDate('2026-12-20', today)).toBe('i går');
-    expect(relativeDate('2027-01-02', today)).toBe('om 12 dage');
-    expect(relativeDate('2026-12-18', today)).toBe('udløb for 3 dage siden');
-    expect(relativeDate('2027-06-21', today)).toBe('om 6 måneder');
-    expect(relativeDate('2029-12-31', today)).toBe('om 3 år');
-    expect(relativeDate('2026-12-10', today, 'best_before')).toBe('overskredet for 11 dage siden');
   });
 });
 

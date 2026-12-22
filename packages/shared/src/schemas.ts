@@ -45,7 +45,7 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((v) => (v ? v : null));
 
-/** A batch entered by hand (M1) or confirmed after reading. */
+/** A batch entered by hand. */
 export const ItemCreate = z.object({
   name: text(120),
   brand: optionalText(120),
@@ -266,8 +266,4 @@ export interface Overview {
   today: string;
   /** Each product sits in the section of its oldest batch; a batch to check stands on its own. */
   sections: { key: OverviewSectionKey; title: string; products: Product[] }[];
-}
-
-export interface ApiError {
-  error: { code: string; message: string };
 }

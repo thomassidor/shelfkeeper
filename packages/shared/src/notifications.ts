@@ -105,7 +105,7 @@ export function clockIn(timeZone: string | undefined, now: Date = new Date()): {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, weekday };
 }
 
-export const WEEKLY_TIME = '10:00';
+const WEEKLY_TIME = '10:00';
 
 /**
  * The jobs due now: each once a day, at its time or later that day (so a restart at 9 still sends

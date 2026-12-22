@@ -8,7 +8,7 @@ import { PHOTO_KIND_LABELS, type PhotoKind } from '@shelfkeeper/shared/web';
 const MAX_SIDE = 1600;
 
 /** Shrinks a camera photo to MAX_SIDE on the long side, upright, as JPEG. Falls back to the file as it is. */
-export async function shrink(file: File): Promise<Blob> {
+async function shrink(file: File): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const blob = await toJpeg(bitmap, bitmap.width, bitmap.height);

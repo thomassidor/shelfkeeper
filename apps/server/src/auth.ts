@@ -7,8 +7,8 @@ import type { Db } from './db/index.ts';
 
 export type { SignInLimit, User, Users };
 
-export const ROLES = ['member', 'admin'];
-export const SESSION_DAYS = 90;
+const ROLES = ['member', 'admin'];
+const SESSION_DAYS = 90;
 export const MIN_PASSWORD_LENGTH = 10;
 
 export function openUsers(db: Db, options: { secret: string; trustProxy: boolean }): Users {

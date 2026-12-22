@@ -10,11 +10,11 @@ import { groupByProduct } from './grouping.ts';
 import type { Category, Family, Item, Product, SupplyGroup } from './schemas.ts';
 
 /** The food groups that have a target. */
-export const FOOD_GROUPS = ['korn', 'brød', 'tørvarer', 'proteiner', 'grøntsager', 'snacks'] as const;
+const FOOD_GROUPS = ['korn', 'brød', 'tørvarer', 'proteiner', 'grøntsager', 'snacks'] as const;
 export type FoodGroup = (typeof FOOD_GROUPS)[number];
 
 /** Litres of drinking water per person per day. */
-export const WATER_LITRES_PER_DAY = 3;
+const WATER_LITRES_PER_DAY = 3;
 /** The days the advice is written for; targets scale with Family.days. */
 export const ADVICE_DAYS = 3;
 
@@ -57,7 +57,7 @@ const DIET_EXAMPLES: Partial<Record<Diet, Partial<Record<FoodGroup | 'smagsgiver
   pescetar: { proteiner: 'fisk på dåse, kikærter, bønner', smagsgivere: 'olie, sojasauce, pesto, bouillon, krydderier' },
 };
 
-export function groupExamples(group: FoodGroup | 'smagsgivere', diet: Diet, meals: Meals): string {
+function groupExamples(group: FoodGroup | 'smagsgivere', diet: Diet, meals: Meals): string {
   if (meals === 'cold' && group === 'proteiner' && (diet === 'ingen' || diet === 'pescetar')) return 'fisk på dåse, torskerogn';
   if (meals === 'cold' && group === 'grøntsager' && diet !== 'vegansk') return 'majs, ærter og gulerødder';
   return DIET_EXAMPLES[diet]?.[group] ?? EXAMPLES[group];
@@ -76,7 +76,7 @@ export function ageLabel(born: string, today: string): string {
   return months < 24 ? `${months} mdr.` : `${Math.floor(months / 12)} år`;
 }
 
-export const persons = (family: Pick<Family, 'adults' | 'children'>) => family.adults + family.children.length;
+const persons = (family: Pick<Family, 'adults' | 'children'>) => family.adults + family.children.length;
 
 export interface Targets {
   persons: number;
@@ -138,7 +138,7 @@ export function guessSupplyGroup(category: Category): SupplyGroup | null {
 export const supplyGroupOf = (item: Pick<Item, 'supply_group' | 'category'>): SupplyGroup | null => item.supply_group ?? guessSupplyGroup(item.category);
 
 /** Why a batch doesn't count, or null when it does. */
-export function notCounted(item: Item, today: string): 'cold' | 'expired' | 'reading' | null {
+function notCounted(item: Item, today: string): 'cold' | 'expired' | 'reading' | null {
   if (item.status !== 'active' || item.capture_status === 'reading') return 'reading';
   if (item.location === 'køleskab' || item.location === 'fryser' || item.category === 'frost' || item.category === 'køl') return 'cold';
   if (item.date_type === 'use_by' && item.expiry_date && daysBetween(today, item.expiry_date) < 0) return 'expired';

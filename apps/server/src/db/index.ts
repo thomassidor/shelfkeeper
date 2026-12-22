@@ -21,5 +21,3 @@ export function openDb(file: string): Db {
   migrate(db, { migrationsFolder });
   return db;
 }
-
-export { schema };
