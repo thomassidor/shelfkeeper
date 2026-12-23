@@ -236,7 +236,7 @@ export const DEFAULT_SETTINGS: Settings = {
   preparedness_checked: [],
 };
 
-/** What the model returns for a capture (M2). */
+/** What the model returns for a capture. */
 export const CaptureExtraction = z.object({
   name: z.string().min(1),
   brand: z.string().nullable(),

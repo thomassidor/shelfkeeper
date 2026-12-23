@@ -7,7 +7,7 @@
 //      "kinds": ["front", "date"] (what each photo shows, optional: by default the item, then its
 //      barcode if there are three, then its date), "expiry_date": "2028-03-12" | null,
 //      "name": "tomat" (a word the name must contain, optional), "category": "konserves" (optional) }]
-// Passing (milestone 2): at least 90 % of the dates right or flagged for review, and no wrong date
+// Passing: at least 90 % of the dates right or flagged for review, and no wrong date
 // unflagged. Exit code 1 if not.
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -94,5 +94,5 @@ Wrong and NOT flagged:  ${wrongUnflagged}
 Products right:         ${productChecked ? `${productRight}/${productChecked} (${pct(productRight, productChecked)})` : 'not checked'}
 Cost:                   $${cost.toFixed(4)} with ${llm.model}`);
 const pass = (right + flagged) / n >= 0.9 && wrongUnflagged === 0;
-console.log(pass ? '\nPASS (M2: ≥ 90 % right or flagged, none wrong unflagged)' : '\nFAIL (M2 needs ≥ 90 % right or flagged, and none wrong unflagged)');
+console.log(pass ? '\nPASS (≥ 90 % right or flagged, none wrong unflagged)' : '\nFAIL (needs ≥ 90 % right or flagged, and none wrong unflagged)');
 process.exit(pass ? 0 : 1);
