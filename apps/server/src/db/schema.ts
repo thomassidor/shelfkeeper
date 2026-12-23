@@ -49,12 +49,7 @@ export const items = sqliteTable(
   (t) => [index('items_status_expiry').on(t.status, t.expiry_date), index('items_barcode').on(t.barcode), index('items_capture').on(t.capture_id)],
 );
 
-/**
- * The files are found by the id (photos.ts). The table in the database still has a `path` column
- * that nothing uses, empty by default, so that 0.11.0 and older, which fill it in, run on this
- * database too. It can be dropped (`ALTER TABLE photos DROP COLUMN path`, a custom migration) once
- * nobody goes back to them.
- */
+/** The files are found by the id (photos.ts). */
 export const photos = sqliteTable('photos', {
   id: text('id').primaryKey(),
   item_id: text('item_id')
