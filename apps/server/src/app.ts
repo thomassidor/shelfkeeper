@@ -148,7 +148,8 @@ export async function buildApp({ db, users, signIns, reader = null, reading = nu
     const refused = checkRequest(req.raw, { trustProxy: config.trustProxy });
     if (refused) return reply.status(403).send({ error: { code: 'cross_site', message: 'Forespørgsler fra andre sider afvises' } });
     req.user = users.fromRequest(req.raw);
-    // a session in use gets a fresh cookie once a day, so it lasts 90 days from the last visit
+    // a session in use gets a fresh cookie once a day, so it lasts 90 days from the last visit,
+    // but never more than a year from signing in (keeperkit's maxDays)
     if (req.user && !req.user.mustSetPassword && !path.startsWith('/api/auth/')) {
       const renewed = users.renewCookie(req.raw);
       if (renewed) reply.header('set-cookie', renewed);

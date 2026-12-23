@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openSignIns, openUsers, type Users } from '../src/auth.ts';
@@ -71,6 +71,25 @@ describe('sign-in', () => {
     const r = await app.inject({ url: '/api/items', headers: { cookie: old.split(';')[0]! } });
     expect(r.statusCode).toBe(200);
     expect(String(r.headers['set-cookie'])).toMatch(/^sk_session=.*Max-Age=7776000/);
+  });
+  it('a session used every day still ends, a year after signing in', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const signedIn = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'], now: signedIn });
+    try {
+      let days = 0;
+      for (; days < 500; days++) {
+        vi.setSystemTime(signedIn + days * (day + 1000));
+        const { status, res } = await req('GET', '/api/items');
+        if (status === 401) break;
+        const renewed = res.headers['set-cookie'];
+        if (renewed) cookie = String(renewed).split(';')[0]!;
+      }
+      expect(days).toBeGreaterThanOrEqual(364);
+      expect(days).toBeLessThanOrEqual(366);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('behind the proxy, wrong tries count per visitor, whatever X-Forwarded-For they send', async () => {
     const papp = await buildApp({ db, users, signIns: openSignIns({ secret: 'test-secret-'.repeat(4), trustProxy: true }), config: { webDir: '', trustProxy: true, timeZone: 'UTC', dataDir: '' }, today: () => today });
