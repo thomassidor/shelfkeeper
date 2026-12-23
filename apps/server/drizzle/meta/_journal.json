@@ -50,6 +50,13 @@
       "when": 1797953921063,
       "tag": "0006_photo_path_unused",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798009098004,
+      "tag": "0007_drop_photo_path",
+      "breakpoints": true
     }
   ]
 }

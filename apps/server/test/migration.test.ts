@@ -1,4 +1,4 @@
-// A database of version 0.11.0 (migrations up to 0005) opened by this version, and by 0.11.0 again.
+// A database of version 0.11.0 (migrations up to 0005) opened by this version.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,25 +30,11 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-it('keeps every photo, and saves new ones without a path', () => {
+it('keeps every photo, and drops their path', () => {
   const db = openDb(file);
   expect(listItems(db)[0]!.photos).toEqual([{ id: 'p1', kind: 'front' }, { id: 'p2', kind: 'date' }]);
+  expect(db.$client.pragma('table_info(photos)')).not.toContainEqual(expect.objectContaining({ name: 'path' }));
   const made = createCaptureItem(db, 1, [{ id: 'p3', kind: 'front' }], { defaultLocation: 'kælder' });
   expect(made.photos).toEqual([{ id: 'p3', kind: 'front' }]);
-  db.$client.close();
-});
-
-it('leaves a database that 0.11.0 can still read and save photos in', () => {
-  openDb(file).$client.close();
-  const old = new Database(file);
-  old.pragma('foreign_keys = ON');
-  // what 0.11.0 sends: it names every column it knows
-  old.prepare("INSERT INTO photos (id, item_id, kind, path, created_at) VALUES ('p4', 'a', 'barcode', 'photos/p4.jpg', '2026-12-22T10:00:00.000Z')").run();
-  const rows = old.prepare('SELECT id, item_id, kind, path, created_at FROM photos ORDER BY id').all() as { id: string }[];
-  expect(rows.map((r) => r.id)).toEqual(['p1', 'p2', 'p4']);
-  old.close();
-  // and forward again
-  const db = openDb(file);
-  expect(listItems(db)[0]!.photos.map((p) => p.id).sort()).toEqual(['p1', 'p2', 'p4']);
   db.$client.close();
 });
