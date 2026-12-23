@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Does what the README's "Set it up" says, with Docker Compose and the image built here, in an empty
 # folder: start, sign in over HTTPS with the code from the log, put a backup back, move to a new
-# machine. CI runs it on every pull request. The domain is localhost, for which Caddy makes a
-# certificate of its own, so what isn't tried is a real domain with a public certificate.
+# machine, go back to an earlier version. CI runs it on every pull request. The domain is localhost,
+# for which Caddy makes a certificate of its own, so what isn't tried is a real domain with a public
+# certificate.
 #   docker build -t ghcr.io/thomassidor/shelfkeeper:latest . && scripts/setup-check.sh
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -84,6 +85,30 @@ docker run --rm -e TZ=Danmark ghcr.io/thomassidor/shelfkeeper:latest 2>&1 | tee 
 grep -q 'TZ must be a time zone' out.txt
 docker run --rm -v "$dir/data:/data" ghcr.io/thomassidor/shelfkeeper:latest 2>&1 | tee out.txt || true
 grep -q 'chown -R 1000:1000' out.txt
+docker compose down -v
+
+step "update from 0.11.0, and go back to it with a backup from before"
+# 0.11.0 is the oldest version the README goes back to, and it can't list anything on a newer database
+version() { sed -i "s|\(image: .*/shelfkeeper\):.*|\1:$1|" compose.yaml; }
+version 0.11.0
+docker compose up -d
+is_new >/dev/null
+day=''
+for _ in $(seq 20); do day=$(backup_there || true); [ -n "$day" ] && break; sleep 2; done
+[ -n "$day" ] || fail "no backup"
+version latest
+docker compose up -d
+is_new >/dev/null
+docker compose stop shelfkeeper
+version 0.11.0
+docker compose run --rm shelfkeeper node scripts/restore.ts "$day"
+docker compose up -d
+is_new >/dev/null
+code=$(docker compose logs --no-log-prefix shelfkeeper | sed -n 's/.*Setup code: *//p' | tail -1)
+rm jar
+post /api/auth/setup "{\"code\":\"$code\"}" >/dev/null
+post /api/auth/password '{"password":"correct horse","login":"anna@example.com"}' >/dev/null
+site -b jar https://localhost/api/items | grep '"items":'
 docker compose down -v
 
 step "the app on its own (compose.example.yaml)"
