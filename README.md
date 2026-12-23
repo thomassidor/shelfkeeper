@@ -16,10 +16,10 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
   <img src="docs/images/inventory.webp" width="200" alt="Lager: every product, searchable">
 </p>
 
-Status: all four milestones. Photograph a package and Claude reads the product and the date in the
-background; anything it is unsure of lands in the review queue. Sign-in (with a one-time code to
-choose a password the first time), the overview, the inventory, Beredskab, the home screen app
-with offline use and push notifications, and a nightly backup of the database and the photos.
+Photograph a package and Claude reads the product and the date in the background; anything it is
+unsure of lands in the review queue. There is an overview, an inventory, a page that holds the stock
+against the authorities' advice (Beredskab), offline use, push notifications, a sign-in for each person
+in the household, and a nightly backup of the database and the photos.
 
 **[Set it up](#set-it-up)**: nine steps, from an empty folder to the first photo.
 
@@ -138,8 +138,27 @@ who has: `docker compose exec shelfkeeper node scripts/setup-code.ts you@example
 docker compose pull && docker compose up -d
 ```
 
-The data stays, and the database is brought up to date at the start. There is no way back to an older
-version's database but a backup, so take a copy of the backups first (below).
+The data stays, and the database is brought up to date at the start. What is new is in the
+[changelog](CHANGELOG.md). Take a copy of the backups first (below): some versions change the database so
+that an older one can't use it, and then a backup is the only way back.
+
+### Go back to an earlier version
+
+This works back to 0.11.0. The changelog says when a version needs a backup from before it.
+
+1. Stop the app: `docker compose stop shelfkeeper`.
+2. In `compose.yaml`, write the version in place of `latest`, such as
+   `image: ghcr.io/thomassidor/shelfkeeper:0.11.0`. Do this before the next step: a newer version would
+   change the backup's database too when it starts.
+3. If the changelog says that it takes a backup, put back one from before the update. What was added
+   since then is not in it.
+
+   ```sh
+   docker compose run --rm shelfkeeper node scripts/restore.ts              # lists the backups
+   docker compose run --rm shelfkeeper node scripts/restore.ts 2026-01-31
+   ```
+
+4. Start it: `docker compose up -d`. It stays on that version until you write `latest` again.
 
 ### Back it up, and put a backup back
 
@@ -177,6 +196,8 @@ docker compose up -d
 - [Other ways to set it up](docs/other-setups.md): Tailscale, Cloudflare Tunnel, a reverse proxy you
   already have, without Docker.
 - [All settings](docs/settings.md). None is needed.
+- [What changed in each version](CHANGELOG.md), and
+  [why it works the way it does](docs/decisions.md).
 
 ## Screens
 
