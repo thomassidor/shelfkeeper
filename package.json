@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0",
+    "vitest": "^5.1.2",
     "@types/node": "^22.0.0"
   },
   "allowScripts": {
@@ -36,5 +36,13 @@
     "esbuild@0.28.2": true,
     "better-sqlite3@13.2.0": true
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.6"
+    },
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
+  }
 }
