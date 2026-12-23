@@ -87,7 +87,8 @@ The app is in Danish; the words to look for are given below. Set aside half an h
 
 6. **Sign in.** Enter the setup code and tap **Fortsæt**. Choose your e-mail and a password of at
    least 10 characters, and tap **Gem og fortsæt**. You are now the admin, and the household's time
-   zone is the phone's.
+   zone is the phone's. A phone stays signed in for 90 days after it last opened the app, and at
+   most a year; then you sign in again with your e-mail and password.
    *You should see* **Overblik**, with nothing in it yet.
 
 7. **Let Claude read the photos.** On the card **Lad Claude læse billederne**, tap **Sæt aflæsning
