@@ -14,7 +14,8 @@ and SQLite) serves the API and the built React app; it runs in Docker behind HTT
 | `apps/server/` | Fastify API (`src/app.ts`), database (`src/db/`, Drizzle, migrations in `drizzle/`), sign-in (`src/auth.ts`: keeperkit's users, setup codes, signed cookies, the limit on guessing), photos (`src/photos.ts`), the background reader (`src/reader.ts`), which key it reads with (`src/reading.ts`), the keys the server keeps (`src/keys.ts`), the check of the settings at start (`src/config.ts`, `src/problem.ts`), barcode memory (`src/products.ts`), web push (`src/push.ts`), the daily and weekly notifications and the nightly backup (`src/jobs.ts`, `src/backup.ts`). |
 | `apps/web/` | React + Vite app; hash routes in `src/router.ts`, screens in `src/screens/`, what they share in `src/components.tsx`, the look in `src/styles.css` (Space Grotesk in `public/fonts/`), the service worker in `src/sw.ts` (offline and push; production builds only), the guided camera for "+" in `src/camera.tsx` (and its steps and "Gemt" in `src/capture.tsx`), the offline photo queue in `src/queue.ts`. Icons: `node scripts/icons.ts` makes the PNGs from `public/icon.svg`. |
 | `compose.yaml`, `compose.example.yaml` | The setup in the README (the app with Caddy for HTTPS), and the app alone for docs/other-setups.md. `scripts/setup-check.sh` does what the README says with real containers, in CI: change them together. |
-| `docs/` | `other-setups.md`, `settings.md` (every setting), and the screenshots. |
+| `docs/` | `other-setups.md`, `settings.md` (every setting), `decisions.md` (why things are as they are: read it before changing how something works), and the screenshots. |
+| `CHANGELOG.md` | What each version changed, for whoever runs it. |
 | `website/` | The project's one-page website (plain HTML and CSS, the app's look), built by `build.ts` with the screenshots in `docs/images/`; see its README. Public: no household's data in the pictures, no host in the repo. |
 
 ## Commands
@@ -38,8 +39,8 @@ type-checks.
 
 ## Rules
 
-- Build one milestone at a time; propose a short plan first and stop after it so it can be tried on
-  an iPhone. Ask before adding dependencies beyond the stack in the README.
+- Build one larger change at a time: propose a short plan first, and stop when it is built so it can be
+  tried on an iPhone. Ask before adding dependencies beyond the stack in the README.
 - Code, identifiers and commit messages in English. Every word in the UI in Danish.
 - Date logic and the parsing of AI answers need tests: that is where the bugs hide.
 - Errors leave the API as `{ error: { code, message } }` with a Danish `message`.
@@ -52,3 +53,19 @@ type-checks.
   server.
 - A new installation needs no settings: a default, a key the server makes, or a question in the app.
   What stops the start is a `SetupProblem` that says what to do, never a stack trace.
+- The version before must still run on the database after an update. So a column goes away over two
+  releases: the first stops using it and leaves it with a default, a later one drops it. The changelog
+  says which versions can't be gone back to without a backup.
+- A choice that the code doesn't explain gets a line in `docs/decisions.md`, with the reason.
+
+## Releasing
+
+A release is a tag on `main`; no file holds the version number.
+
+1. In the pull request, or one of its own, give the version an entry in `CHANGELOG.md`: what whoever runs
+   it will notice, what they must do, and whether going back takes a backup.
+2. When it is merged and its checks are green, tag the merged commit:
+   `git tag -a v1.2.3 -m "1.2.3: what changed" && git push origin v1.2.3`.
+3. The `image` workflow runs the checks, builds for amd64 and arm64, and publishes
+   `ghcr.io/thomassidor/shelfkeeper` as `1.2.3` and as `latest`, which `compose.yaml` uses. If a check
+   fails, neither tag moves.
