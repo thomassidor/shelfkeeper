@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
-  DATE_PRECISIONS,
   DATE_TYPE_LABELS,
   DATE_TYPES,
   LOCATIONS,
@@ -13,13 +12,14 @@ import {
   SUPPLY_GROUP_LABELS,
   SUPPLY_GROUPS,
   guessSupplyGroup,
-  type DatePrecision,
+  parseTypedDate,
+  typedDate,
   type DateType,
   type Item,
 } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
-import { BackLink, choices, DatePhoto, ErrorBox, FormError, Options, Segmented } from '../components.tsx';
+import { BackLink, choices, DATE_MISSING, DateField, DatePhoto, ErrorBox, FormError, Options, Segmented } from '../components.tsx';
 import { go, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -33,13 +33,9 @@ interface Draft {
   /** '': not chosen, guessed from the category. */
   supply_group: Item['supply_group'] | '';
   date_type: DateType;
-  precision: DatePrecision;
-  day: string; // yyyy-mm-dd
-  month: string; // yyyy-mm
-  year: string; // yyyy
+  /** As typed; parseTypedDate reads it. */
+  date: string;
 }
-
-const PRECISION_LABELS: Record<DatePrecision, string> = { day: 'Dag', month: 'Kun måned', year: 'Kun år' };
 
 const empty = (): Draft => ({
   name: '',
@@ -50,10 +46,7 @@ const empty = (): Draft => ({
   location: 'forrådskammer',
   supply_group: '',
   date_type: 'best_before',
-  precision: 'day',
-  day: '',
-  month: '',
-  year: '',
+  date: '',
 });
 
 const fromItem = (i: Item): Draft => ({
@@ -65,24 +58,13 @@ const fromItem = (i: Item): Draft => ({
   location: i.location,
   supply_group: i.supply_group ?? '',
   date_type: i.date_type,
-  precision: i.date_precision ?? 'day',
-  day: i.expiry_date ?? '',
-  month: i.expiry_date?.slice(0, 7) ?? '',
-  year: i.expiry_date?.slice(0, 4) ?? '',
+  date: typedDate(i.expiry_date, i.date_precision),
 });
 
 /** The "not chosen" option says what the category gives. */
 function autoGroupLabel(category: Item['category']): string {
   const g = guessSupplyGroup(category);
   return g ? `Efter kategori (${SUPPLY_GROUP_LABELS[g].toLocaleLowerCase('da')})` : 'Ikke valgt';
-}
-
-/** The date the draft describes, before the server normalises month and year to their last day. */
-function draftDate(d: Draft): string | null {
-  if (d.date_type === 'none') return null;
-  if (d.precision === 'month') return d.month ? `${d.month}-01` : null;
-  if (d.precision === 'year') return /^\d{4}$/.test(d.year) ? `${d.year}-01-01` : null;
-  return d.day || null;
 }
 
 export function ItemForm({ id }: { id?: string }) {
@@ -120,8 +102,8 @@ export function ItemForm({ id }: { id?: string }) {
   const closed = item && item.status !== 'active';
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft({ ...draft, [key]: value });
 
-  /** Saves the form as it is; with `approve` ("Godkend") it is also right now, and leaves the queue. */
-  async function save(approve: boolean) {
+  /** Saves the form as it is. A batch to check has then been checked: it is approved and leaves the queue. */
+  async function save() {
     if (!draft) return;
     if (!draft.name.trim()) {
       setError('Skriv et navn.');
@@ -132,9 +114,9 @@ export function ItemForm({ id }: { id?: string }) {
       setError('Antal skal være mindst 1. Er partiet tomt, så tryk "Brugt én" eller "Kassér hele partiet".');
       return;
     }
-    const expiry = draftDate(draft);
-    if (draft.date_type !== 'none' && !expiry) {
-      setError('Vælg en dato, eller sæt datotypen til "Ingen dato".');
+    const date = draft.date_type === 'none' ? null : parseTypedDate(draft.date);
+    if (draft.date_type !== 'none' && !date) {
+      setError(DATE_MISSING);
       return;
     }
     const body = {
@@ -146,13 +128,14 @@ export function ItemForm({ id }: { id?: string }) {
       location: draft.location,
       supply_group: draft.supply_group || null,
       date_type: draft.date_type,
-      expiry_date: expiry,
-      date_precision: expiry ? draft.precision : null,
+      expiry_date: date?.expiry_date ?? null,
+      date_precision: date?.date_precision ?? null,
     };
     setBusy(true);
     setError('');
     try {
       if (item) {
+        const approve = item.needs_review;
         const r = await api.update(item.id, approve ? { ...body, needs_review: false } : body);
         show(r);
         toast(approve ? 'Godkendt' : 'Gemt');
@@ -207,16 +190,11 @@ export function ItemForm({ id }: { id?: string }) {
       )}
       {reading && <p className="closed-note">Aflæser billedet … Du kan rette felterne, når det er læst.</p>}
       {item?.needs_review && (
-        <div className="review-banner">
-          <p>{item.review_reason ?? 'Varen skal tjekkes.'}</p>
-          <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>
-            Godkend
-          </button>
-        </div>
+        <p className="review-banner">{item.review_reason ?? 'Varen skal tjekkes.'}</p>
       )}
       {closed && <p className="closed-note">Partiet er {item.status === 'consumed' ? 'brugt' : 'kasseret'}.</p>}
 
-      {!reading && <form className="item-form" noValidate onSubmit={(e: FormEvent) => (e.preventDefault(), save(false))}>
+      {!reading && <form className="item-form" noValidate onSubmit={(e: FormEvent) => (e.preventDefault(), save())}>
         <label>
           Navn
           <input value={draft.name} onChange={(e) => set('name', e.target.value)} required maxLength={120} placeholder="fx Hakkede tomater" />
@@ -271,25 +249,13 @@ export function ItemForm({ id }: { id?: string }) {
           <legend>Dato</legend>
           {item?.needs_review && item.photos.length > 0 && <DatePhoto photos={item.photos} raw={item.date_raw} />}
           <Segmented aria-label="Datotype" options={choices(DATE_TYPES, DATE_TYPE_LABELS)} value={draft.date_type} onChange={(t) => set('date_type', t)} />
-          {draft.date_type !== 'none' && (
-            <>
-              <Segmented small aria-label="Hvor præcis er datoen" options={choices(DATE_PRECISIONS, PRECISION_LABELS)} value={draft.precision} onChange={(p) => set('precision', p)} />
-              {draft.precision === 'day' && <input type="date" value={draft.day} onChange={(e) => set('day', e.target.value)} aria-label="Dato" />}
-              {draft.precision === 'month' && (
-                <input type="month" value={draft.month} onChange={(e) => set('month', e.target.value)} aria-label="Måned" placeholder="åååå-mm" />
-              )}
-              {draft.precision === 'year' && (
-                <input type="number" inputMode="numeric" min={2000} max={2100} value={draft.year} onChange={(e) => set('year', e.target.value)} aria-label="År" placeholder="åååå" />
-              )}
-              {draft.precision !== 'day' && <p className="hint">Gemmes som sidste dag i {draft.precision === 'month' ? 'måneden' : 'året'}.</p>}
-            </>
-          )}
+          {draft.date_type !== 'none' && <DateField value={draft.date} onChange={(date) => set('date', date)} />}
           {item?.date_raw && !(item.needs_review && item.photos.length) && <p className="hint">Aflæst: “{item.date_raw}”</p>}
         </fieldset>
 
         <FormError error={error} />
         <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Gemmer …' : item ? 'Gem ændringer' : 'Tilføj vare'}
+          {busy ? 'Gemmer …' : item?.needs_review ? 'Gem og godkend' : item ? 'Gem ændringer' : 'Tilføj vare'}
         </button>
       </form>}
 

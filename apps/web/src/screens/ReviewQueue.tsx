@@ -1,9 +1,9 @@
 // Tjek-kø: one batch at a time: why, the date with its photo beside it to check against, the name
 // and category, Godkend.
 import { useCallback, useEffect, useState } from 'react';
-import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, type Item } from '@shelfkeeper/shared/web';
+import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, parseTypedDate, typedDate, type Item } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
-import { BackLink, choices, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
+import { BackLink, choices, DATE_MISSING, DateField, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
 import { href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
@@ -11,7 +11,7 @@ export function ReviewQueue() {
   const toast = useToast();
   const [queue, setQueue] = useState<Item[] | null>(null);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState<{ name: string; category: Item['category']; date_type: Item['date_type']; expiry_date: string }>();
+  const [draft, setDraft] = useState<{ name: string; category: Item['category']; date_type: Item['date_type']; date: string }>();
 
   const load = useCallback(() => {
     api.items().then(
@@ -23,7 +23,7 @@ export function ReviewQueue() {
 
   const item = queue?.[0];
   useEffect(() => {
-    if (item) setDraft({ name: item.name, category: item.category, date_type: item.date_type, expiry_date: item.expiry_date ?? '' });
+    if (item) setDraft({ name: item.name, category: item.category, date_type: item.date_type, date: typedDate(item.expiry_date, item.date_precision) });
   }, [item?.id]);
 
   if (error) return <ErrorBox error={error} retry={load} />;
@@ -49,9 +49,10 @@ export function ReviewQueue() {
   const current = item;
 
   async function approve() {
-    if (draft!.date_type !== 'none' && !draft!.expiry_date) {
+    const date = draft!.date_type === 'none' ? null : parseTypedDate(draft!.date);
+    if (draft!.date_type !== 'none' && !date) {
       setError('');
-      toast('Vælg en dato, eller sæt datotypen til "Ingen dato"');
+      toast(DATE_MISSING);
       return;
     }
     try {
@@ -59,7 +60,7 @@ export function ReviewQueue() {
         name: draft!.name,
         category: draft!.category,
         date_type: draft!.date_type,
-        ...(draft!.date_type === 'none' ? {} : { expiry_date: draft!.expiry_date, ...(draft!.expiry_date !== current.expiry_date ? { date_precision: 'day' as const } : {}) }),
+        ...date,
         needs_review: false,
       });
       toast(`${draft!.name} er godkendt`);
@@ -82,9 +83,7 @@ export function ReviewQueue() {
           <legend>Dato</legend>
           {current.photos.length > 0 ? <DatePhoto photos={current.photos} raw={current.date_raw} /> : <p className="hint">Ingen billeder.</p>}
           <Segmented aria-label="Datotype" options={choices(DATE_TYPES, DATE_TYPE_LABELS)} value={draft.date_type} onChange={(date_type) => setDraft({ ...draft, date_type })} />
-          {draft.date_type !== 'none' && (
-            <input type="date" value={draft.expiry_date} onChange={(e) => setDraft({ ...draft, expiry_date: e.target.value })} aria-label="Dato" />
-          )}
+          {draft.date_type !== 'none' && <DateField value={draft.date} onChange={(date) => setDraft({ ...draft, date })} />}
         </fieldset>
         <label>
           Navn

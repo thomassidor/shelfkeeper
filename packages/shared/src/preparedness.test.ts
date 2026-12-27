@@ -105,9 +105,9 @@ describe('preparednessReport', () => {
     expect(r.coverage).toBeCloseTo((0.5 + 1 + 2 / 3) / 7);
   });
 
-  it('more than the target counts only up to it in the coverage', () => {
+  it('more than the target shows in the group, but counts only up to it in the whole', () => {
     const r = preparednessReport([batch({ supply_group: 'snacks', unit_size: '1 kg', quantity: 3 })], family({ adults: 1 }), today);
-    expect(group(r, 'snacks')).toMatchObject({ have: 3000, coverage: 1 });
+    expect(group(r, 'snacks')).toMatchObject({ have: 3000, coverage: 3000 / group(r, 'snacks').target });
     expect(r.coverage).toBeCloseTo(1 / 7);
   });
 

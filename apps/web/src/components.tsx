@@ -4,9 +4,12 @@ import {
   countdown,
   expiredNote,
   expiryState,
+  formatDate,
   monthsAhead,
+  parseTypedDate,
   PHOTO_KIND_LABELS,
   toCheck,
+  typedDate,
   type Item,
   type Product,
   type Thresholds,
@@ -256,6 +259,59 @@ export function DatePhoto({ photos, raw }: { photos: Item['photos']; raw: string
       )}
       {zoom && <PhotoZoom src={src} onClose={() => setZoom(false)} />}
     </figure>
+  );
+}
+
+export const DATE_MISSING = 'Skriv en dato, fx 17.05.2027, eller sæt datotypen til "Ingen dato".';
+
+/**
+ * A date to type, or to pick in the phone's calendar. A month or a year is enough: how precise the
+ * date is follows from what is written, and the line below says how it is understood.
+ */
+export function DateField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const parsed = parseTypedDate(value);
+  const end = { day: '', month: ': gemmes som sidste dag i måneden', year: ': gemmes som sidste dag i året' };
+  return (
+    <>
+      <div className="date-field">
+        <input
+          inputMode="decimal"
+          autoComplete="off"
+          maxLength={30}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label="Dato"
+          aria-describedby="date-hint"
+          placeholder="dd.mm.åååå"
+        />
+        {/* The browser's own date field, invisible over the icon: on iOS only a tap on it opens the calendar. */}
+        <span className="date-pick">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4" />
+          </svg>
+          <input
+            type="date"
+            aria-label="Vælg i kalender"
+            value={parsed?.expiry_date ?? ''}
+            onChange={(e) => e.target.value && onChange(typedDate(e.target.value, 'day'))}
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // Older browsers open it themselves.
+              }
+            }}
+          />
+        </span>
+      </div>
+      <p className="hint" id="date-hint">
+        {parsed
+          ? formatDate(parsed.expiry_date, parsed.date_precision) + end[parsed.date_precision]
+          : value.trim()
+            ? 'Ikke en dato endnu. Skriv fx 17.05.2027.'
+            : 'Står der kun måned og år, så skriv fx 05.2027.'}
+      </p>
+    </>
   );
 }
 

@@ -56,6 +56,51 @@ export function normalizeExpiry(iso: string, precision: DatePrecision | null): s
   return iso;
 }
 
+const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+/**
+ * A date as a person types it off a package; how much is written says how precise it is. A day
+ * ("17.05.2027", "17/5-27", "170527", "17. maj 2027"), a month ("05.2027", "0527", "maj 2027") or a
+ * year ("2027"). Month and year become their last day. Null when it isn't a date (yet).
+ */
+export function parseTypedDate(text: string): { expiry_date: string; date_precision: DatePrecision } | null {
+  let parts: string[] = text.toLowerCase().match(/\d+|\p{L}+/gu) ?? [];
+  if (parts.length === 1 && /^\d+$/.test(parts[0]!)) {
+    // Digits only, as the phone's number keys make easy. ddmmyy or mmyyyy: a year's "20" is no month.
+    const s = parts[0]!;
+    if (s.length === 8) parts = [s.slice(0, 2), s.slice(2, 4), s.slice(4)];
+    else if (s.length === 6) parts = s.slice(2, 4) === '20' ? [s.slice(0, 2), s.slice(2)] : [s.slice(0, 2), s.slice(2, 4), s.slice(4)];
+    else if (s.length === 4 && !s.startsWith('20')) parts = [s.slice(0, 2), s.slice(2)];
+  } else if (parts.length > 1 && /^\d{4}$/.test(parts[0]!)) {
+    parts = [...parts].reverse(); // yyyy-mm-dd
+  }
+  if (parts.length < 1 || parts.length > 3) return null;
+
+  const yearText = parts.at(-1)!;
+  if (!/^(\d{2}|\d{4})$/.test(yearText) || (parts.length === 1 && yearText.length !== 4)) return null;
+  const year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+  // A year before 2020 is a date half typed ("05.06" of 05.06.2027), not one to save.
+  if (year < 2020 || year > 2099) return null;
+  if (parts.length === 1) return { expiry_date: normalizeExpiry(`${year}-01-01`, 'year'), date_precision: 'year' };
+
+  const monthText = parts.at(-2)!;
+  const month = /^\d{1,2}$/.test(monthText) ? Number(monthText) : monthText.length >= 3 ? MONTH_NAMES.indexOf(monthText.slice(0, 3)) + 1 : 0;
+  if (month < 1 || month > 12) return null;
+  const yearMonth = `${year}-${String(month).padStart(2, '0')}`;
+  if (parts.length === 2) return { expiry_date: normalizeExpiry(`${yearMonth}-01`, 'month'), date_precision: 'month' };
+
+  const day = /^\d{1,2}$/.test(parts[0]!) ? Number(parts[0]) : 0;
+  if (day < 1 || day > lastDayOfMonth(year, month)) return null;
+  return { expiry_date: `${yearMonth}-${String(day).padStart(2, '0')}`, date_precision: 'day' };
+}
+
+/** A saved date as `parseTypedDate` reads it back: "17.05.2027", "05.2027" or "2027"; no date: "". */
+export function typedDate(iso: string | null, precision: DatePrecision | null): string {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-') as [string, string, string];
+  return precision === 'year' ? y : precision === 'month' ? `${m}.${y}` : `${d}.${m}.${y}`;
+}
+
 /** The longest believable shelf life from today, by category. Others have no limit but 10 years. */
 const MAX_DAYS_AHEAD: Partial<Record<Category, number>> = { køl: 60 };
 

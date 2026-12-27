@@ -150,7 +150,7 @@ export interface GroupStatus {
   /** Grams, or litres for water; 0: no target (smagsgivere, or tørvarer with cold meals). */
   target: number;
   have: number;
-  /** have / target, at most 1; 1 when there is no target. */
+  /** have / target, so above 1 with more than the target; 1 when there is no target. */
   coverage: number;
   /** How much of `have` runs out within 3 months: to use, and to buy again. */
   expiringSoon: number;
@@ -218,7 +218,7 @@ export function preparednessReport(items: Item[], family: Family, today: string)
       group,
       target,
       have: round(have),
-      coverage: target > 0 ? Math.min(1, have / target) : 1,
+      coverage: target > 0 ? have / target : 1,
       expiringSoon: round(expiringSoon),
       products,
       withoutSize: products.filter((p) => p.batches.every((b) => sizeless.has(b))),
@@ -236,7 +236,7 @@ export function preparednessReport(items: Item[], family: Family, today: string)
     configured: t.persons > 0,
     targets: t,
     groups,
-    coverage: withTarget.length ? withTarget.reduce((n, g) => n + g.coverage, 0) / withTarget.length : 0,
+    coverage: withTarget.length ? withTarget.reduce((n, g) => n + Math.min(1, g.coverage), 0) / withTarget.length : 0,
     waterDays: perDay > 0 ? Math.floor((water.have / perDay) * 10) / 10 : 0,
     unsorted: groupByProduct(byGroup.get(null) ?? []),
     coldCount,
