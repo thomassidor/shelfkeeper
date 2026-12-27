@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, DATE_TYPE_LABELS, DATE_TYPES, parseTypedDate, typedDate, type Item } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { BackLink, choices, DATE_MISSING, DateField, DatePhoto, ErrorBox, Options, Segmented } from '../components.tsx';
-import { href } from '../router.ts';
+import { goBack, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
 export function ReviewQueue() {
@@ -48,6 +48,12 @@ export function ReviewQueue() {
   }
   const current = item;
 
+  /** On to the next one; after the last, back to where you were. */
+  function done() {
+    if (queue!.length > 1) setQueue(queue!.slice(1));
+    else goBack();
+  }
+
   async function approve() {
     const date = draft!.date_type === 'none' ? null : parseTypedDate(draft!.date);
     if (draft!.date_type !== 'none' && !date) {
@@ -64,7 +70,7 @@ export function ReviewQueue() {
         needs_review: false,
       });
       toast(`${draft!.name} er godkendt`);
-      setQueue(queue!.slice(1));
+      done();
     } catch (e) {
       toast((e as Error).message);
     }
@@ -112,7 +118,7 @@ export function ReviewQueue() {
           onClick={async () => {
             try {
               await api.discard(current.id);
-              setQueue(queue.slice(1));
+              done();
             } catch (e) {
               toast((e as Error).message);
             }

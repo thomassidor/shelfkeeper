@@ -20,7 +20,7 @@ import {
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
 import { BackLink, choices, DATE_MISSING, DateField, DatePhoto, ErrorBox, FormError, Options, Segmented } from '../components.tsx';
-import { go, href } from '../router.ts';
+import { go, goBack, href } from '../router.ts';
 import { useToast } from '../toast.tsx';
 
 interface Draft {
@@ -137,8 +137,10 @@ export function ItemForm({ id }: { id?: string }) {
       if (item) {
         const approve = item.needs_review;
         const r = await api.update(item.id, approve ? { ...body, needs_review: false } : body);
-        show(r);
-        toast(approve ? 'Godkendt' : 'Gemt');
+        toast(approve ? `${r.item.name} er godkendt` : 'Gemt');
+        // Checked, so done with: back to the overview, or to the rest of Tjek-kø.
+        if (approve) goBack();
+        else show(r);
       } else {
         await api.create(body);
         toast(`${body.name} er tilføjet`);
