@@ -149,6 +149,11 @@ input, select {
 /* iOS draws these at their own width, wider than the field on a phone; min-width lets the grid shrink them. */
 input[type='date'], input[type='month'], input[type='time'] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
 input::-webkit-date-and-time-value { text-align: left; }
+.date-field { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
+.date-pick { position: relative; display: grid; place-items: center; border: 1.5px solid var(--field-line); border-radius: var(--radius-sm); }
+.date-pick:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+.date-pick svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.date-pick input { position: absolute; inset: 0; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
 label > input, label > select { font-weight: 400; color: var(--ink); }
 fieldset { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 0; display: grid; gap: 10px; }
@@ -263,6 +268,7 @@ legend { font-size: 14px; font-weight: 600; color: var(--muted); padding: 0 4px;
 .prep-group summary { list-style: none; cursor: pointer; }
 .prep-group summary::-webkit-details-marker { display: none; }
 .prep-group .countdown b { font-size: 36px; }
+.prep-group .countdown.long b { font-size: 26px; }
 .prep-products { margin: 0; padding: 4px 20px 12px 108px; list-style: none; background: var(--surface); border-bottom: 1px solid var(--line); display: grid; gap: 6px; font-size: 14px; }
 .prep-products li { display: flex; justify-content: space-between; gap: 12px; }
 .prep-products span { color: var(--muted); white-space: nowrap; }

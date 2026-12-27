@@ -218,7 +218,7 @@ function GroupRow({ g }: { g: GroupStatus }) {
   return (
     <details className="prep-group">
       <summary className="item-row">
-        <div className={`countdown tone-${noTarget ? 'muted' : toneOf(g.coverage)}${noTarget ? ' none' : ''}`} aria-hidden="true">
+        <div className={`countdown tone-${noTarget ? 'muted' : toneOf(g.coverage)}${noTarget ? ' none' : g.coverage >= 10 ? ' long' : ''}`} aria-hidden="true">
           <b>{noTarget ? (g.products.length ? '✓' : '–') : percent(g.coverage)}</b>
           <span>{noTarget ? '' : '%'}</span>
         </div>

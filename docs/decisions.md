@@ -50,6 +50,8 @@ accident. What changed in each version is in the [changelog](../CHANGELOG.md).
   such as tins holds both vegetables and proteins.
 - **The size on the package stands in for the drained weight** the advice is given in. The drained
   weight is seldom on the photo, so the coverage of tinned food is a little too high.
+- **A group may show more than 100%, the total counts each only up to its target:** plenty of one doesn't
+  make up for another that is missing.
 - **The fridge and the freezer don't count:** the power may be out.
 
 ## Notifications and offline

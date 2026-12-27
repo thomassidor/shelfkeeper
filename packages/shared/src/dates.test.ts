@@ -6,8 +6,10 @@ import {
   expiryState,
   normalizeExpiry,
   overviewSection,
+  parseTypedDate,
   reviewReasons,
   todayIn,
+  typedDate,
 } from './dates.ts';
 import { DEFAULT_SETTINGS } from './schemas.ts';
 
@@ -27,6 +29,40 @@ describe('normalizeExpiry', () => {
   it('day precision is kept', () => {
     expect(normalizeExpiry('2027-03-12', 'day')).toBe('2027-03-12');
     expect(normalizeExpiry('2027-03-12', null)).toBe('2027-03-12');
+  });
+});
+
+describe('parseTypedDate', () => {
+  const day = (expiry_date: string) => ({ expiry_date, date_precision: 'day' });
+  const month = (expiry_date: string) => ({ expiry_date, date_precision: 'month' });
+  it('a whole date, however it is separated', () => {
+    for (const text of ['17.05.2027', '17-05-2027', '17,05,2027', '17/5-27', ' 17 05 27 ', '170527', '17052027', '17. maj 2027', '17 MAJ 27', '2027-05-17']) {
+      expect(parseTypedDate(text), text).toEqual(day('2027-05-17'));
+    }
+  });
+  it('without a day: the end of the month', () => {
+    for (const text of ['05.2027', '5/27', '0527', '052027', 'maj 2027', '2027-05']) expect(parseTypedDate(text), text).toEqual(month('2027-05-31'));
+    expect(parseTypedDate('februar 2028')).toEqual(month('2028-02-29'));
+  });
+  it('only a year: 31 December', () => {
+    expect(parseTypedDate('2027')).toEqual({ expiry_date: '2027-12-31', date_precision: 'year' });
+  });
+  it('digits only: the 20th is a day, a year starting with 20 is not a month', () => {
+    expect(parseTypedDate('201127')).toEqual(day('2027-11-20'));
+    expect(parseTypedDate('122027')).toEqual(month('2027-12-31'));
+  });
+  it('not a date, or not yet', () => {
+    for (const text of ['', '17', '17.05', '17.05.', '17.05.202', '05.06', '31.04.2027', '29.02.2027', '12.13.2027', '00.05.2027', '17.05.1927', 'i morgen', '1.2.3.2027', 'ma 2027']) {
+      expect(parseTypedDate(text), text).toBeNull();
+    }
+    expect(parseTypedDate('29.02.2028')).toEqual(day('2028-02-29'));
+  });
+  it('reads back what typedDate writes', () => {
+    for (const [iso, precision] of [['2027-05-07', 'day'], ['2027-05-31', 'month'], ['2027-12-31', 'year']] as const) {
+      expect(parseTypedDate(typedDate(iso, precision))).toEqual({ expiry_date: iso, date_precision: precision });
+    }
+    expect(typedDate('2027-05-07', null)).toBe('07.05.2027');
+    expect(typedDate(null, null)).toBe('');
   });
 });
 
