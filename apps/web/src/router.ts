@@ -53,6 +53,12 @@ export function canGoBack(w: { navigation?: { canGoBack: boolean }; history: { l
   return w.navigation ? w.navigation.canGoBack : w.history.length > 1;
 }
 
+/** Back to where you were, or to the overview when the app was opened here. */
+export function goBack(): void {
+  if (canGoBack()) history.back();
+  else go(href.overview);
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash));
   useEffect(() => {

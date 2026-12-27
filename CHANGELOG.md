@@ -5,6 +5,11 @@ The database is brought up to date when a new version starts. How to update, and
 the [README](README.md#update-it); where going back takes more than starting the older version, it says
 so here.
 
+## [0.11.5] - 2026-12-27
+
+- When a batch has been checked and approved, the app goes back to where you were, usually Overblik. From
+  Tjek-kø it goes on to the next one, and back after the last.
+
 ## [0.11.4] - 2026-12-27
 
 - A date can be typed, and there is one field for it: `17.05.2027`, `170527`, `05.2027` or just `2027`.
@@ -162,6 +167,7 @@ so here.
 
 - Sign-in, batches added by hand, Overblik, Lager and the settings.
 
+[0.11.5]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.3...v0.11.4
 [0.11.3]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.1...v0.11.2
