@@ -169,11 +169,12 @@ export function overviewSection(
 export const SECTION_TITLES: Record<OverviewSectionKey, string> = {
   review: 'Skal tjekkes',
   expired: 'Udløbet',
+  still_good: 'Over datoen, nok gode endnu',
   soon: 'Brug snart',
   six_months: 'Inden for 6 måneder',
   rest: 'Resten',
 };
-export const SECTION_ORDER: OverviewSectionKey[] = ['review', 'expired', 'soon', 'six_months', 'rest'];
+export const SECTION_ORDER: OverviewSectionKey[] = ['review', 'expired', 'still_good', 'soon', 'six_months', 'rest'];
 
 /** Soonest date first; batches without a date last; then by name. */
 export function compareByExpiry(a: Pick<Item, 'expiry_date' | 'name'>, b: Pick<Item, 'expiry_date' | 'name'>): number {

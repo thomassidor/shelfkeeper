@@ -12,7 +12,7 @@ import { CaptureExtraction, IsoDate, SupplyGroup, type Category, type DatePrecis
  */
 export const CAPTURE_SCHEMA = modelSchema(z.toJSONSchema(CaptureExtraction, { target: 'draft-07' }) as Record<string, unknown>);
 
-function modelSchema(node: unknown): Record<string, unknown> {
+export function modelSchema(node: unknown): Record<string, unknown> {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return node as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(node)) {
