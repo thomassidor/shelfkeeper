@@ -69,6 +69,21 @@ export const products = sqliteTable('products', {
   updated_at: text('updated_at').notNull().default(now),
 });
 
+/**
+ * How long a product keeps after its best before, as Claude answered (keeping.ts): asked once per
+ * keepingKey. good_days null: it can't be judged, and isn't asked about again.
+ */
+export const keeping = sqliteTable('keeping', {
+  key: text('key').primaryKey(),
+  good_days: integer('good_days'),
+  limit_days: integer('limit_days'),
+  why: text('why'),
+  look: text('look'),
+  smell: text('smell'),
+  taste: text('taste'),
+  at: text('at').notNull().default(now),
+});
+
 export const pushSubscriptions = sqliteTable('push_subscriptions', {
   endpoint: text('endpoint').primaryKey(),
   user_id: integer('user_id').notNull(),

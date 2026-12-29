@@ -5,6 +5,7 @@ import { FIRST_ADMIN, loadSecret, openSignIns, openUsers } from './auth.ts';
 import { checkDataDir, loadConfig } from './config.ts';
 import { openDb } from './db/index.ts';
 import { Jobs } from './jobs.ts';
+import { KeepingAsker } from './keeping.ts';
 import { KeyStore } from './keys.ts';
 import { orExplain, SetupProblem } from './problem.ts';
 import { Push, vapidKeys } from './push.ts';
@@ -35,6 +36,14 @@ const reader = new CaptureReader({
   today: () => todayIn(timeZoneOf(db, config.timeZone)),
   openFoodFacts,
 });
+const keeping = new KeepingAsker({
+  db,
+  get llm() {
+    return reading.llm;
+  },
+  today: () => todayIn(timeZoneOf(db, config.timeZone)),
+  log: (msg) => app.log.info(msg),
+});
 const adminLogins = () => users.list().filter((u) => u.role === 'admin' && !u.disabledAt).map((u) => u.login);
 const push = new Push(db, vapidKeys(process.env, keys, () => [config.adminLogin, ...adminLogins(), config.url]));
 const app = await buildApp({ db, users, signIns, reader, reading, push, config, logger: true });
@@ -63,8 +72,9 @@ const setup = await users.ensureAdmin({ login: config.adminLogin || FIRST_ADMIN,
 
 const shutdown = async () => {
   jobs.stop();
+  keeping.stop();
   await app.close();
-  await Promise.race([reader.whenIdle(), new Promise((r) => setTimeout(r, 5000))]);
+  await Promise.race([Promise.all([reader.whenIdle(), keeping.whenIdle()]), new Promise((r) => setTimeout(r, 5000))]);
   db.$client.close();
   process.exit(0);
 };
@@ -78,5 +88,6 @@ await orExplain(CANT_START, () =>
   }),
 );
 jobs.start();
+keeping.start();
 // Last, so it is at the end of the log.
 if (setup) console.log(welcome({ url: config.url, port: config.port, ...setup }));
