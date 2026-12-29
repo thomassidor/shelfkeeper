@@ -13,7 +13,7 @@ used, the app doesn't start and the log says which one and what to write.
 | `SHELFKEEPER_READ_WITH` | whichever key is set | how photos are read: `api` (an API key) or `claude-code` (the Claude Code CLI on a Claude plan, in the image) |
 | `ANTHROPIC_API_KEY` | entered in the app | for `api`. A key set here wins over the one in the app, which then can't be changed there |
 | `CLAUDE_CODE_OAUTH_TOKEN` | entered in the app | for `claude-code`: a token made with `claude setup-token` |
-| `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them |
+| `SHELFKEEPER_MODEL` | `claude-sonnet-5-5` | the model that reads them, and that is asked how food keeps after its best before |
 | `SHELFKEEPER_OPEN_FOOD_FACTS` | `false` | ask Open Food Facts for the name and brand of a barcode not saved before |
 | `SHELFKEEPER_SECRET` | made and kept in the data folder | signs the cookies (at least 16 characters) |
 | `SHELFKEEPER_VAPID_PUBLIC_KEY`, `SHELFKEEPER_VAPID_PRIVATE_KEY` | made and kept in the data folder | web push; `npm run push:keys` makes a pair to set yourself. With new keys every phone has to turn notifications on again |

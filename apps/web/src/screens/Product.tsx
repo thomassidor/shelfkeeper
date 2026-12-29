@@ -2,7 +2,7 @@
 // one batch the app first says which one to take (its date, large, and its photo), so the oldest
 // really is used. "Kassér én" always asks which: you throw out a particular one.
 import { useCallback, useEffect, useState } from 'react';
-import { countdown, expiredNote, expiryState, formatDate, groupByProduct, LOCATION_LABELS, toCheck, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
+import { countdown, expiredNote, formatDate, groupByProduct, KEEPING_LABELS, keepingLevel, keepingText, LOCATION_LABELS, passedNote, spokenFor, toCheck, useFirst, type Item, type Product, type Settings } from '@shelfkeeper/shared/web';
 import { api } from '../api.ts';
 import { useCapture } from '../capture.tsx';
 import { BackLink, ErrorBox, toneOf } from '../components.tsx';
@@ -15,6 +15,32 @@ type Sheet = null | 'use' | 'pick' | 'discard';
 const stampOf = (b: Item) => (b.expiry_date ? formatDate(b.expiry_date, b.date_precision, 'stamp') : 'Ingen dato');
 const dateOf = (b: Item) => (b.expiry_date ? formatDate(b.expiry_date, b.date_precision) : 'ingen dato');
 const datePhoto = (b: Item) => b.photos.find((p) => p.kind === 'date');
+
+/** The verdict on a batch past its best before: how long it usually keeps, and what would show that it has gone off. */
+function Verdict({ batch, today }: { batch: Item; today: string }) {
+  const level = keepingLevel(batch, today);
+  const k = batch.keeping;
+  if (!level || !k) return null;
+  const signs = [['Se', k.look], ['Lugt', k.smell], ['Smag', k.taste]].filter(([, sign]) => sign);
+  return (
+    <section className="verdict">
+      <h2 className={level === 'good' ? 'tone-ok' : 'tone-warn'}>{KEEPING_LABELS[level]}</h2>
+      <p>
+        {keepingText(level, k)} {k.why}
+      </p>
+      <h3>Smid den ud, hvis du finder</h3>
+      <dl>
+        {signs.map(([sense, sign]) => (
+          <div key={sense}>
+            <dt>{sense}</dt>
+            <dd>{sign}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="hint">Vejledende AI-vurdering. Appen ved ikke, om den er åbnet, eller hvordan den er opbevaret.</p>
+    </section>
+  );
+}
 
 export function ProductScreen({ productKey }: { productKey: string }) {
   const toast = useToast();
@@ -82,7 +108,8 @@ export function ProductScreen({ productKey }: { productKey: string }) {
   const oldestDate = datePhoto(oldest);
   const c = countdown(oldest.expiry_date, today, oldest.date_type);
   const tone = toneOf(oldest, today, settings);
-  const expired = settings && expiryState(oldest, today, settings) === 'expired';
+  const useByPassed = passedNote(spokenFor(product, today), today)?.tone === 'bad';
+  const note = passedNote(oldest, today);
   const several = product.batches.length > 1;
   const first = useFirst(product);
   // Several batches with the oldest date: any of them will do.
@@ -115,7 +142,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
         <b className={`tone-${tone}`}>{c.value}</b>
         <p>
           <strong>{c.unit}</strong>
-          {c.days !== null && (several ? ' til den ældste' : ' tilbage')}
+          {c.days !== null && (several ? ' til den ældste' : c.days >= 0 ? ' tilbage' : '')}
           <br />
           <span className="meta">
             {c.days !== null ? `${oldest.date_type === 'use_by' ? 'Sidste anvendelse' : 'Bedst før'} ${dateOf(oldest)} · ` : ''}
@@ -123,7 +150,8 @@ export function ProductScreen({ productKey }: { productKey: string }) {
           </span>
         </p>
       </div>
-      {expired && <p className={oldest.date_type === 'use_by' ? 'error-box' : 'closed-note'}>{expiredNote(oldest.date_type)}</p>}
+      {useByPassed && <p className="error-box">{expiredNote('use_by')}</p>}
+      {keepingLevel(oldest, today) ? <Verdict batch={oldest} today={today} /> : note?.tone === 'warn' && <p className="closed-note">{note.text}</p>}
 
       <div className="product-actions">
         <button type="button" className="primary" onClick={() => (several ? setSheet('use') : take(oldest, 'consume'))}>
@@ -144,6 +172,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
         </h2>
         {product.batches.map((b) => {
           const photo = datePhoto(b);
+          const passed = several ? passedNote(b, today) : null;
           return (
             <div className="batch" key={b.id}>
               <div className="stamp" aria-hidden="true">
@@ -154,6 +183,7 @@ export function ProductScreen({ productKey }: { productKey: string }) {
                 <p className="meta">
                   {b.quantity} stk · {LOCATION_LABELS[b.location]}
                 </p>
+                {passed && <p className={`note tone-${passed.tone}`}>{passed.text}</p>}
                 {first.includes(b) && <span className="first">Brug først</span>}
               </div>
               <a className="link button" href={href.item(b.id)}>

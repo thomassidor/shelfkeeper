@@ -8,29 +8,44 @@ import {
   groupByProduct,
   ItemCreate,
   ItemPatch,
+  keepingKey,
   normalizeExpiry,
   overviewSection,
   SECTION_ORDER,
   SECTION_TITLES,
   singleProduct,
+  stillGood,
   type Item,
   type ItemQuery,
+  type Keeping,
   type PhotoKind,
   type Overview,
+  type OverviewSectionKey,
   type Product,
   type ReadResult,
   type Settings,
 } from '@shelfkeeper/shared';
 import type { z } from 'zod';
 import type { Db } from './db/index.ts';
-import { auditLog, items, photos } from './db/schema.ts';
+import { auditLog, items, keeping, photos } from './db/schema.ts';
 import { ApiFailure, notFound, stillReading } from './errors.ts';
 import { rememberProduct } from './products.ts';
 
 type Row = typeof items.$inferSelect;
 
-/** The rows with their photos (front before date, newest first). */
-function withPhotos(db: Db, rows: Row[]): Item[] {
+/** What is known about how the products keep after their date, by keepingKey. */
+function keepingOf(db: Db, rows: Row[]): Map<string, Keeping> {
+  const keys = [...new Set(rows.filter((r) => r.date_type === 'best_before').map(keepingKey))];
+  const known = new Map<string, Keeping>();
+  if (!keys.length) return known;
+  for (const { key, at: _at, good_days, limit_days, why, look, smell, taste } of db.select().from(keeping).where(inArray(keeping.key, keys)).all()) {
+    if (good_days !== null && limit_days !== null) known.set(key, { good_days, limit_days, why: why ?? '', look: look ?? '', smell, taste });
+  }
+  return known;
+}
+
+/** The rows with their photos (front before date, newest first) and how they keep after their date. */
+function complete(db: Db, rows: Row[]): Item[] {
   const ids = rows.map((r) => r.id);
   const byItem = new Map<string, Item['photos']>();
   if (ids.length) {
@@ -40,7 +55,12 @@ function withPhotos(db: Db, rows: Row[]): Item[] {
       byItem.set(p.item_id, list);
     }
   }
-  return rows.map((r) => ({ ...r, photos: (byItem.get(r.id) ?? []).sort(byPhotoKind) }));
+  const known = keepingOf(db, rows);
+  return rows.map((r) => ({
+    ...r,
+    photos: (byItem.get(r.id) ?? []).sort(byPhotoKind),
+    keeping: r.date_type === 'best_before' ? (known.get(keepingKey(r)) ?? null) : null,
+  }));
 }
 
 export function audit(db: Db, userId: number | null, action: string, itemId: string | null, detail?: unknown): void {
@@ -55,13 +75,13 @@ export function listItems(db: Db, query: z.infer<typeof ItemQuery> = {}): Item[]
   if (query.category) where.push(eq(items.category, query.category));
   if (query.location) where.push(eq(items.location, query.location));
   const rows = db.select().from(items).where(and(...where)).all();
-  return withPhotos(db, rows).sort(compareByExpiry);
+  return complete(db, rows).sort(compareByExpiry);
 }
 
 export function getItem(db: Db, id: string): Item {
   const row = db.select().from(items).where(eq(items.id, id)).get();
   if (!row) throw notFound();
-  return withPhotos(db, [row])[0]!;
+  return complete(db, [row])[0]!;
 }
 
 export function createItem(db: Db, userId: number, input: z.output<typeof ItemCreate>, settings: Settings): Item {
@@ -154,7 +174,7 @@ export function discardItem(db: Db, userId: number, id: string, count?: number):
 
 /** A new batch with the same product and date ("Kopiér parti"). */
 export function duplicateItem(db: Db, userId: number, id: string): Item {
-  const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, photos: _p, ...rest } = getItem(db, id);
+  const { id: _id, created_at: _c, updated_at: _u, closed_at: _cl, created_by: _by, photos: _p, keeping: _k, ...rest } = getItem(db, id);
   if (rest.capture_status === 'reading') throw stillReading();
   const newId = randomUUID();
   // The copy has no photos of its own, so no reading state either.
@@ -166,7 +186,8 @@ export function duplicateItem(db: Db, userId: number, id: string): Item {
 }
 
 /**
- * The overview: products, each in the section of its oldest batch. A batch that is being read or
+ * The overview: products, each in the section of its oldest batch; what is past its best before but
+ * probably still good has one of its own, so "Udløbet" holds what needs a look. A batch that is being read or
  * needs a person stands on its own under "Skal tjekkes", and is left out of its product.
  */
 export function buildOverview(list: Item[], today: string, settings: Settings): Overview {
@@ -174,17 +195,19 @@ export function buildOverview(list: Item[], today: string, settings: Settings): 
   const toCheck = list.filter((i) => overviewSection(i, today, settings) === 'review').sort(compareByExpiry);
   groups.get('review')!.push(...toCheck.map(singleProduct));
   for (const product of groupByProduct(list.filter((i) => !toCheck.includes(i)))) {
-    groups.get(overviewSection(product.batches[0]!, today, settings))!.push(product);
+    const section = overviewSection(product.batches[0]!, today, settings);
+    groups.get(section === 'expired' && stillGood(product.batches, today) ? 'still_good' : section)!.push(product);
   }
+  const title = (key: OverviewSectionKey) => (key === 'expired' && groups.get('still_good')!.length ? 'Udløbet – tjek' : SECTION_TITLES[key]);
   return {
     today,
-    sections: SECTION_ORDER.map((key) => ({ key, title: SECTION_TITLES[key], products: groups.get(key)! })),
+    sections: SECTION_ORDER.map((key) => ({ key, title: title(key), products: groups.get(key)! })),
   };
 }
 
 /** The batches already made from a capture the phone sends again. */
 export function itemsOfCapture(db: Db, captureId: string): Item[] {
-  return withPhotos(db, db.select().from(items).where(eq(items.capture_id, captureId)).orderBy(sql`rowid`).all());
+  return complete(db, db.select().from(items).where(eq(items.capture_id, captureId)).orderBy(sql`rowid`).all());
 }
 
 /**

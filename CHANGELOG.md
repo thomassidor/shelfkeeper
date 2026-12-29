@@ -5,6 +5,21 @@ The database is brought up to date when a new version starts. How to update, and
 the [README](README.md#update-it); where going back takes more than starting the older version, it says
 so here.
 
+## [0.12.0] - 2026-12-29
+
+- **Food past its best before gets a verdict:** "Sandsynligvis stadig god", "Tjek den godt først" or "Nok
+  over sit bedste – tjek den grundigt". The product's page says about how long that kind of food keeps
+  after its date, and what to look, smell and taste for. It is Claude's estimate, as guidance: the app
+  doesn't know whether a package is opened or how it was stored.
+- What is probably still good has a band of its own on Overblik, "Over datoen, nok gode endnu", so the one
+  above it holds what needs a look.
+- A use-by date ("Sidste anvendelsesdato") never gets a verdict. It still says to throw the food out.
+- Claude is asked once per product, when its first batch passes the date, with the key that reads the
+  photos. It is sent the product's name, brand, category and size, and whether it is in the freezer. A
+  question costs about a cent. Without a key, or when Claude doesn't answer, the app says "Overskredet
+  bedst før – tjek varen" as before.
+- Going back to 0.11.5 takes no backup.
+
 ## [0.11.5] - 2026-12-27
 
 - When a batch has been checked and approved, the app goes back to where you were, usually Overblik. From
@@ -167,6 +182,7 @@ so here.
 
 - Sign-in, batches added by hand, Overblik, Lager and the settings.
 
+[0.12.0]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.5...v0.12.0
 [0.11.5]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.3...v0.11.4
 [0.11.3]: https://github.com/thomassidor/shelfkeeper/compare/v0.11.2...v0.11.3

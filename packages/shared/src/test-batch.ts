@@ -28,6 +28,7 @@ export function batch(over: Partial<Item>): Item {
     created_at: '2026-12-01T10:00:00Z',
     updated_at: '2026-12-01T10:00:00Z',
     closed_at: null,
+    keeping: null,
     ...over,
   };
 }

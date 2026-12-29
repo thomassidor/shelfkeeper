@@ -12,12 +12,14 @@ food and water in reserve and wants it rotated, so nothing goes to waste.
 <p>
   <img src="docs/images/overview.webp" width="200" alt="Overblik: this month and the next five, then what has passed its date and what to use soon, each with a countdown">
   <img src="docs/images/product.webp" width="200" alt="A product with two batches, oldest first, and Brug én">
+  <img src="docs/images/verdict.webp" width="200" alt="Crispbread 8 months past its best before: check it well first, how long it usually keeps, and what to look, smell and taste for">
   <img src="docs/images/preparedness.webp" width="200" alt="Beredskab: the stock against the authorities' advice for 3 days">
   <img src="docs/images/inventory.webp" width="200" alt="Lager: every product, searchable">
 </p>
 
 Photograph a package and Claude reads the product and the date in the background; anything it is
-unsure of lands in the review queue. There is an overview, an inventory, a page that holds the stock
+unsure of lands in the review queue. For food past its best before, Claude says whether it is probably
+still good, and what to look, smell and taste for. There is an overview, an inventory, a page that holds the stock
 against the authorities' advice (Beredskab), offline use, push notifications, a sign-in for each person
 in the household, and a nightly backup of the database and the photos.
 

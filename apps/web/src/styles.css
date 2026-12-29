@@ -81,7 +81,7 @@ h1, h2, h3, p { margin: 0; }
 .band a { color: var(--band-ink); letter-spacing: 0; text-transform: none; min-height: 34px; display: inline-flex; align-items: center; }
 .band-review, .band-expired { background: var(--band-expired); }
 .band-soon { background: var(--band-soon); }
-.band-six_months, .band-rest { background: var(--band-later); }
+.band-still_good, .band-six_months, .band-rest { background: var(--band-later); }
 .band-plain { background: var(--line); color: var(--ink); }
 .item-row { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .countdown { width: 72px; flex: none; display: flex; flex-direction: column; align-items: flex-start; }
@@ -93,6 +93,7 @@ h1, h2, h3, p { margin: 0; }
 .meta { font-size: 13px; color: var(--muted); }
 .note { font-size: 13px; font-weight: 500; }
 .tone-muted { color: var(--ink); }
+.tone-ok { color: var(--link); }
 .tone-warn { color: var(--warn); }
 .tone-bad { color: var(--bad); }
 .review { font-size: 13px; color: var(--bad); }
@@ -115,6 +116,15 @@ h1, h2, h3, p { margin: 0; }
 .stamp { flex: none; width: 56px; height: 56px; border-radius: var(--radius-sm); background: var(--line); display: grid; place-items: center; overflow: hidden; font: 700 10px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 0; text-align: center; }
 .stamp img { width: 100%; height: 100%; object-fit: cover; }
 .first { align-self: flex-start; margin-top: 2px; background: var(--band-soon); color: var(--band-ink); border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+
+/* What the AI says about a batch past its best before. */
+.verdict { display: grid; gap: 10px; padding: 14px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px; }
+.verdict h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.verdict h3 { font-size: 15px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; }
+.verdict dl { margin: 0; display: grid; gap: 6px; }
+.verdict dl div { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
+.verdict dt { font-weight: 700; }
+.verdict dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Bottom tab bar: words around the +, above the home indicator. */
 .tabs {

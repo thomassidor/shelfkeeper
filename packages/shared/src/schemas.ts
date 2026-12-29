@@ -159,6 +159,19 @@ export interface PublicUser {
   disabled: boolean;
 }
 
+/** How long a product usually keeps after its best before, and what shows that it has gone off (keeping.ts). */
+export const Keeping = z.object({
+  /** Days after the date it is usually still as good as new. */
+  good_days: z.number().int(),
+  /** Days after the date most people would find it too old. */
+  limit_days: z.number().int(),
+  why: z.string(),
+  look: z.string(),
+  smell: z.string().nullable(),
+  taste: z.string().nullable(),
+});
+export type Keeping = z.infer<typeof Keeping>;
+
 export const Item = z.object({
   id: z.string(),
   name: z.string(),
@@ -184,6 +197,8 @@ export const Item = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   closed_at: z.string().nullable(),
+  /** Only on a best before, once Claude has been asked about the product. */
+  keeping: Keeping.nullable(),
 });
 export type Item = z.infer<typeof Item>;
 
@@ -255,7 +270,7 @@ export const CaptureExtraction = z.object({
 });
 export type CaptureExtraction = z.infer<typeof CaptureExtraction>;
 
-export type OverviewSectionKey = 'review' | 'expired' | 'soon' | 'six_months' | 'rest';
+export type OverviewSectionKey = 'review' | 'expired' | 'still_good' | 'soon' | 'six_months' | 'rest';
 /** Batches of one product (same barcode, else same name), oldest first. */
 export interface Product {
   /** "b:<barcode>" or "n:<name in lower case>"; the product page's address. */
@@ -272,6 +287,9 @@ export interface Product {
 
 export interface Overview {
   today: string;
-  /** Each product sits in the section of its oldest batch; a batch to check stands on its own. */
+  /**
+   * Each product sits in the section of its oldest batch, or in still_good when all that is past its
+   * date probably still is; a batch to check stands on its own.
+   */
   sections: { key: OverviewSectionKey; title: string; products: Product[] }[];
 }

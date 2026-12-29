@@ -197,8 +197,8 @@ describe('items', () => {
 
     const { body } = await req('GET', '/api/overview');
     const names = Object.fromEntries(body.sections.map((s: { key: string; products: { name: string }[] }) => [s.key, s.products.map((p) => p.name)]));
-    expect(names).toEqual({ review: ['Vand'], expired: ['Rugbrød'], soon: ['Mælk'], six_months: ['Pasta'], rest: ['Bønner', 'Salt'] });
-    expect(body.sections.map((s: { title: string }) => s.title)).toEqual(['Skal tjekkes', 'Udløbet', 'Brug snart', 'Inden for 6 måneder', 'Resten']);
+    expect(names).toEqual({ review: ['Vand'], expired: ['Rugbrød'], still_good: [], soon: ['Mælk'], six_months: ['Pasta'], rest: ['Bønner', 'Salt'] });
+    expect(body.sections.map((s: { title: string }) => s.title)).toEqual(['Skal tjekkes', 'Udløbet', 'Over datoen, nok gode endnu', 'Brug snart', 'Inden for 6 måneder', 'Resten']);
     expect(salt.expiry_date).toBeNull();
   });
 
