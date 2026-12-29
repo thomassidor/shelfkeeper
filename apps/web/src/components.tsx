@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   CATEGORY_LABELS,
   countdown,
-  expiredNote,
+  keepingLevel,
   expiryState,
   formatDate,
   monthsAhead,
   parseTypedDate,
+  passedNote,
   PHOTO_KIND_LABELS,
+  spokenFor,
   toCheck,
   typedDate,
   type Item,
@@ -18,11 +20,12 @@ import { canGoBack, href } from './router.ts';
 
 export type Tone = 'muted' | 'warn' | 'bad';
 
-/** A batch's colour: bad only near or past a use-by date; best before is never more than warn. */
+/** A batch's colour: bad only near or past a use-by date; best before is never more than warn, and calm while it is probably still good. */
 export function toneOf(batch: Item, today: string, settings?: Thresholds): Tone {
   if (!settings) return 'muted';
   const state = expiryState(batch, today, settings);
   if (state !== 'expired' && state !== 'soon') return 'muted';
+  if (keepingLevel(batch, today) === 'good') return 'muted';
   return batch.date_type === 'use_by' ? 'bad' : 'warn';
 }
 
@@ -70,7 +73,7 @@ export function ProductRow({ product, today, settings }: { product: Product; tod
     batches > 1 ? `${batches} partier` : product.unit_size,
     CATEGORY_LABELS[product.category],
   ].filter(Boolean);
-  const expired = settings && expiryState(oldest, today, settings) === 'expired';
+  const note = passedNote(spokenFor(product, today), today);
   return (
     <a className="item-row" href={productHref(product)} aria-label={`${product.name}, ${spoken(oldest, today)}`}>
       <Countdown batch={oldest} today={today} settings={settings} />
@@ -78,7 +81,7 @@ export function ProductRow({ product, today, settings }: { product: Product; tod
         <h3>{product.name}</h3>
         <p className="meta">{facts.join(' · ')}</p>
         {oldest.needs_review && oldest.review_reason && <p className="review">{oldest.review_reason}</p>}
-        {expired && <p className={`note tone-${oldest.date_type === 'use_by' ? 'bad' : 'warn'}`}>{expiredNote(oldest.date_type)}</p>}
+        {note && <p className={`note tone-${note.tone}`}>{note.text}</p>}
       </div>
     </a>
   );
