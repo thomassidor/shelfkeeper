@@ -40,6 +40,22 @@ accident. What changed in each version is in the [changelog](../CHANGELOG.md).
 - **The font comes with the app** and is never loaded from the network, so the app looks the same
   offline.
 
+## Past its best before
+
+- **The verdict is worked out from two numbers, not written by the model:** for how many days after the
+  date the food is usually still good, and when most people would throw it out. Claude is asked once per
+  product, and the verdict changes by itself as time passes, also for batches with other dates.
+- **The rules in the question are the Danish food authority's**
+  ([Vurder madens holdbarhed](https://www.foedevarestyrelsen.dk/kost-og-foedevarer/alt-om-mad/madspild-i-hjemmet/vurder-madens-holdbarhed)):
+  look, smell, then taste, for food that is unopened and stored as the package says. It gives no lengths of
+  time per food, so those are the model's estimate and the page says so.
+- **It asks for the best estimate, not a careful one.** Asked to be careful, the model called crispbread too
+  old after half a year, and good food would be thrown out. The person looks at the food in any case.
+- **Never for a use-by date,** and a product with one batch past its use-by date never counts as still good,
+  whatever its other batches are. Baby food, supplements and medical food aren't judged either.
+- **"Nok over sit bedste" and not "throw it out":** the date alone is no reason. What is, is the list of
+  signs on the product's page.
+
 ## Beredskab
 
 - **The targets are the Danish authorities' advice,** from the calculator at
