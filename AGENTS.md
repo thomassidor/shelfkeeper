@@ -39,8 +39,7 @@ type-checks.
 
 ## Rules
 
-- Build one larger change at a time: propose a short plan first, and stop when it is built so it can be
-  tried on an iPhone. Ask before adding dependencies beyond the stack in the README.
+- One larger change per pull request. Ask before adding dependencies beyond the stack in the README.
 - Code, identifiers and commit messages in English. Every word in the UI in Danish.
 - Date logic and the parsing of AI answers need tests: that is where the bugs hide.
 - Errors leave the API as `{ error: { code, message } }` with a Danish `message`.
