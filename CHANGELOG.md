@@ -5,6 +5,11 @@ The database is brought up to date when a new version starts. How to update, and
 the [README](README.md#update-it); where going back takes more than starting the older version, it says
 so here.
 
+## Unreleased
+
+- The app doesn't change. The project's website (`website/`) no longer loads a visit counter by itself:
+  whoever publishes it adds their own with `SHELFKEEPER_WEBSITE_HEAD`.
+
 ## [0.12.0] - 2026-12-29
 
 - **Food past its best before gets a verdict:** "Sandsynligvis stadig god", "Tjek den godt først" or "Nok

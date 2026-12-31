@@ -15,12 +15,10 @@ npm run deploy:website -- --dry-run   # build for the real address and show the 
 - The screenshots are a made-up pantry on a phone-sized screen (390 × 844 at 3×), as WebP 780 wide.
   Take new ones the same way when a screen changes: never of a real household's stock.
 - It loads nothing from other sites and has nothing inline, so it can be served with a strict
-  Content-Security-Policy (`default-src 'self'`). Its one script is the host's visit counter
-  (`/_tk/script.js` on the site's own address, tallykeeper's); a host without it answers 404 and the
-  page works the same.
+  Content-Security-Policy (`default-src 'self'`). It has no script, unless you add a visit counter of
+  your own with `SHELFKEEPER_WEBSITE_HEAD` (below); your policy must allow what that loads.
 - `test/site.test.ts` (part of `npm run check`) checks that every file it names is built, that it has
-  no inline script or style and no script but the counter, and that every picture has an alt text
-  and a size.
+  no script and no inline style, and that every picture has an alt text and a size.
 - `npm run deploy:website` builds it for its real address and runs your own deploy command on the
   folder. Both are yours, so they go in `website/local.env` (gitignored; `SHELFKEEPER_LOCAL_ENV`
   names another file) or the environment:
@@ -28,8 +26,11 @@ npm run deploy:website -- --dry-run   # build for the real address and show the 
   ```sh
   SHELFKEEPER_WEBSITE_URL=https://shelfkeeper.example.com/
   SHELFKEEPER_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/shelfkeeper/
-  SHELFKEEPER_WEBSITE_AUTHOR_NAME=Your Name          # optional, for the footer
+  # optional: who made it, for the footer
+  SHELFKEEPER_WEBSITE_AUTHOR_NAME=Your Name
   SHELFKEEPER_WEBSITE_AUTHOR_URL=https://you.example.com/
+  # optional: a line of HTML for the page's head, such as a visit counter
+  SHELFKEEPER_WEBSITE_HEAD=<script defer src="/counter.js"></script>
   ```
 
   `{dir}` becomes the built folder (`website/_site`). The address goes where the page needs it

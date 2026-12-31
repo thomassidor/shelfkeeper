@@ -7,7 +7,8 @@
 //   SHELFKEEPER_WEBSITE_DEPLOY=rsync -a --delete {dir}/ www@example.com:/srv/shelfkeeper/
 //
 // {dir} becomes the built folder. SHELFKEEPER_WEBSITE_AUTHOR_NAME and _AUTHOR_URL, if both are set,
-// put who made the site in the footer. --dry-run builds it and prints the command.
+// put who made the site in the footer. SHELFKEEPER_WEBSITE_HEAD is a line of HTML for the page's head,
+// such as a visit counter's script tag. --dry-run builds it and prints the command.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +35,7 @@ const template = setting('SHELFKEEPER_WEBSITE_DEPLOY');
 if (!template.includes('{dir}')) { console.error('SHELFKEEPER_WEBSITE_DEPLOY needs {dir} where the folder goes.'); process.exit(2); }
 const name = optional('SHELFKEEPER_WEBSITE_AUTHOR_NAME');
 const authorUrl = optional('SHELFKEEPER_WEBSITE_AUTHOR_URL');
-const dir = buildSite(url, name && authorUrl ? { name, url: new URL(authorUrl).href } : undefined);
+const dir = buildSite(url, name && authorUrl ? { name, url: new URL(authorUrl).href } : undefined, optional('SHELFKEEPER_WEBSITE_HEAD'));
 const command = template.replaceAll('{dir}', `"${dir}"`);
 console.log(`Built the website for ${url}`);
 if (process.argv.includes('--dry-run')) { console.log(`Would run: ${command}`); process.exit(0); }

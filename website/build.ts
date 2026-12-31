@@ -28,15 +28,21 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export type Author = { name: string; url: string };
 
-/** url: the site's address, ending in /. author: who made it, for the footer, or nothing. */
-export function render(url: string, author?: Author): string {
+/**
+ * url: the site's address, ending in /. author: who made it, for the footer, or nothing. head: a line
+ * of HTML of your own for the page's head, such as a visit counter's script tag, or nothing.
+ */
+export function render(url: string, author?: Author, head?: string): string {
   if (!/^https?:\/\/.+\/$/.test(url)) throw new Error(`The address must be http(s) and end in "/": ${url}`);
   const by = author ? ` Made by <a href="${esc(author.url)}">${esc(author.name)}</a>.` : '';
-  return fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').replaceAll('{{URL}}', esc(url)).replaceAll('{{AUTHOR}}', by);
+  return fs.readFileSync(path.join(SITE, 'index.html'), 'utf8')
+    .replaceAll('{{URL}}', () => esc(url))
+    .replaceAll('{{AUTHOR}}', () => by)
+    .replaceAll('{{HEAD}}', () => (head ? `  ${head}\n` : ''));
 }
 
-export function buildSite(url: string, author?: Author): string {
-  const html = render(url, author);
+export function buildSite(url: string, author?: Author, head?: string): string {
+  const html = render(url, author, head);
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
