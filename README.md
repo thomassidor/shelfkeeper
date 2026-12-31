@@ -122,6 +122,7 @@ The app is in Danish; the words to look for are given below. Set aside half an h
 | "Koden er forkert eller udløbet" | the newest code in the log is the one that works; `docker compose restart shelfkeeper` makes a new one |
 | "Siden er åbnet uden HTTPS" | open the address with `https://` in front |
 | "Claude afviste nøglen" or "kontoen har ingen kredit" | copy the whole key again, or buy credit at platform.claude.com |
+| New photos go to Tjek-kø with "Aflæsning fejlede: Claude er ikke logget ind" | Claude no longer accepts the key. A token from `claude setup-token` ends after a year: make a new one. Enter it in **Indstillinger → Aflæsning af billeder → Skift nøgle**, or, if the key is in `.env`, change it there and run `docker compose up -d` |
 | The app says that notifications need the home screen | you are in a Safari tab: open Shelfkeeper from the home screen |
 
 ### The rest of the household, and other devices
